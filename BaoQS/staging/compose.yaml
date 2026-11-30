@@ -1,0 +1,21 @@
+services:
+  web:
+    image: ${BAOQS_IMAGE:?set tested image}
+    env_file: [shared.env]
+    command: ["uvicorn", "staging.app:create_shared_app", "--factory", "--host", "0.0.0.0", "--port", "8100", "--no-access-log"]
+    ports: ["127.0.0.1:1494:8100"]
+    networks: [directory]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/healthz', timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+networks:
+  directory:
+    external: true
+    name: maillocal_maillocal_net

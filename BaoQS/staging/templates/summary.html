@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+{% block extra_css %}<link rel="stylesheet" href="/static/summary.css">{% endblock %}
+{% block content %}
+<div class="workspace summary-workspace">
+  <header class="workspace-heading">
+    <div><h1>{{ title }}</h1><p>{{ period_label }} <span class="heading-divider" aria-hidden="true">/</span> {{ date_range }}</p></div>
+    {% if actor.report_unit_ids %}<a class="button primary" href="/report">Báo quân số</a>{% endif %}
+  </header>
+
+  <form class="workspace-filters" action="/summary" method="get" aria-label="Bộ lọc tổng hợp quân số">
+    <label for="summary-period">Kỳ báo cáo
+      <select id="summary-period" name="period">
+        {% for value, label in [('day','Trong ngày'),('week','Tuần'),('month','Tháng'),('range','Khoảng thời gian')] %}
+        <option value="{{ value }}" {% if period==value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label data-periods="day week" for="summary-day">Ngày<input id="summary-day" type="date" name="day" value="{{ selected_day }}"></label>
+    <label data-periods="month" for="summary-month">Tháng<input id="summary-month" type="month" name="month" value="{{ selected_month }}"></label>
+    <label data-periods="range" for="summary-start">Từ ngày<input id="summary-start" type="date" name="start" value="{{ range_start }}"></label>
+    <label data-periods="range" for="summary-end">Đến ngày<input id="summary-end" type="date" name="end" value="{{ range_end }}"></label>
+    <label for="summary-unit" class="unit-filter">Đơn vị
+      <select id="summary-unit" name="unit_id">
+        <option value="">{% if actor.can_view_all %}Toàn viện{% else %}Đơn vị và đơn vị trực thuộc{% endif %}</option>
+        {% for unit in directory.units %}<option value="{{ unit.id }}" {% if unit.id|string==unit_id %}selected{% endif %}>{{ unit.name }} ({{ unit.id }})</option>{% endfor %}
+      </select>
+    </label>
+    <label for="summary-person">Cán bộ<input id="summary-person" type="search" name="person" value="{{ person }}" placeholder="Tên hoặc tài khoản" maxlength="256"></label>
+    <button class="button" type="submit">Xem tổng hợp</button>
+  </form>
+
+  <section class="workspace-metrics" aria-label="Tóm tắt trong kỳ đã chọn">
+    <div class="workspace-metric coverage-metric"><span>Lượt đơn vị đã báo</span><strong>{{ reported_count }} <small>/ {{ expected_count }}</small></strong></div>
+    <div class="workspace-metric"><span>Lượt đơn vị chưa báo</span><strong>{{ [expected_count - reported_count, 0]|max }}</strong></div>
+    <div class="workspace-metric"><span>Ngày-người ốm</span><strong>{{ unit_stats|sum(attribute='sick_days') }}</strong></div>
+    <div class="workspace-metric"><span>Ngày-người nghỉ phép</span><strong>{{ unit_stats|sum(attribute='leave_days') }}</strong></div>
+  </section>
+  {% if has_previous or has_next %}<nav class="summary-pagination" aria-label="Phân trang ngày báo cáo">
+    {% if has_previous %}<a class="button" href="?{{ request.url.include_query_params(page=page_number - 1).query }}">Trang trước</a>{% endif %}
+    <span>Trang {{ page_number }}</span>
+    {% if has_next %}<a class="button" href="?{{ request.url.include_query_params(page=page_number + 1).query }}">Trang sau</a>{% endif %}
+  </nav>{% endif %}
+
+  <section class="attendance-overview" aria-labelledby="attendance-heading">
+    <div class="summary-section-heading"><h2 id="attendance-heading">Tình hình quân số</h2></div>
+    {% for day in days %}
+    <details class="summary-day" {% if period=='day' %}open{% endif %}>
+      <summary>
+        <span class="disclosure-title">{{ day.label }}</span>
+        <span class="day-coverage">{% if day.expected %}{{ day.reported }} / {{ day.expected }} lượt đơn vị đã báo{% elif day.rows and day.rows[0].future %}Chưa đến ngày báo{% else %}Không phát sinh báo cáo trực tiếp{% endif %}</span>
+        {% if day.expected - day.reported > 0 %}<span class="workspace-status is-pending">{{ day.expected - day.reported }} chưa báo</span>{% endif %}
+        <span class="day-numbers">Có mặt <strong>{{ day.totals.present }}</strong><span>Vắng <strong>{{ day.totals.absent }}</strong></span></span>
+      </summary>
+      <div class="day-content">
+        <div class="table-scroll summary-group-rollup" role="region" aria-label="Tổng hợp các đầu mối ngày {{ day.label }}" tabindex="0">
+          <table class="workspace-table">
+            <caption>Tổng hợp đầu mối ngày {{ day.label }}</caption>
+            <thead><tr><th scope="col">Đầu mối</th><th scope="col">Đã báo / cần báo</th><th scope="col" class="number">Tổng</th><th scope="col" class="number">Có mặt</th><th scope="col" class="number">Vắng</th><th scope="col" class="number">Phép</th><th scope="col" class="number">Ốm</th><th scope="col" class="number">Công tác</th><th scope="col" class="number">Đi học</th><th scope="col" class="number">Không lý do</th></tr></thead>
+            <tbody>
+              {% for group in day.groups %}
+              <tr><th scope="row" class="group-name">{{ group.name }}</th><td>{% if group.expected %}{{ group.reported }} / {{ group.expected }}{% elif group.rows and group.rows[0].future %}Chưa đến ngày báo{% else %}Không phát sinh{% endif %}</td>{% for key in ['total','present','absent','leave','sick','duty','study','unexplained'] %}<td class="number">{{ group.totals[key] }}</td>{% endfor %}</tr>
+              {% endfor %}
+              <tr class="total-row"><th scope="row">Tổng trong phạm vi đã chọn</th><td>{{ day.reported }} / {{ day.expected }}</td>{% for key in ['total','present','absent','leave','sick','duty','study','unexplained'] %}<td class="number">{{ day.totals[key] }}</td>{% endfor %}</tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="summary-unit-groups">
+          {% for group in day.groups %}
+          {% if group.rows %}
+          <details class="summary-unit-group" {% if unit_id and day.groups|length==1 %}open{% endif %}>
+            <summary><span class="disclosure-title">{{ group.name }}</span><span class="group-meta">{{ group.rows|length }} đơn vị trực tiếp</span>{% if group.expected - group.reported > 0 %}<span class="workspace-status is-pending">{{ group.expected - group.reported }} chưa báo</span>{% endif %}</summary>
+            <div class="table-scroll" role="region" aria-label="Chi tiết đơn vị thuộc {{ group.name }} ngày {{ day.label }}" tabindex="0">
+              <table class="workspace-table summary-table">
+                <caption>Đơn vị báo cáo trực tiếp thuộc {{ group.name }} ngày {{ day.label }}</caption>
+                <thead><tr><th scope="col">Đơn vị báo cáo</th><th scope="col">Trạng thái</th><th scope="col" class="number">Tổng</th><th scope="col" class="number">Có mặt</th><th scope="col" class="number">Vắng</th><th scope="col" class="number">Phép</th><th scope="col" class="number">Ốm</th><th scope="col" class="number">Công tác</th><th scope="col" class="number">Đi học</th><th scope="col" class="number">Không lý do</th></tr></thead>
+                <tbody>
+                  {% for row in group.rows %}
+                  <tr><td class="unit-cell">{{ row.unit_name }}<small>Mã đơn vị {{ row.unit_id }}{% if row.parent_id %} · Trực thuộc {{ row.parent_id }}{% endif %}</small></td><td>{% if row.reported %}<span class="workspace-status is-complete">Đã báo</span>{% elif row.future %}<span class="future-status">Chưa đến ngày báo</span>{% else %}<span class="workspace-status is-pending">Chưa báo</span>{% endif %}</td>{% for key in ['total','present','absent','leave','sick','duty','study','unexplained'] %}<td class="number">{{ row[key] if row.reported else '—' }}</td>{% endfor %}</tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+          {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+    </details>
+    {% endfor %}
+  </section>
+
+  <details class="workspace-surface summary-statistics" open>
+    <summary><span class="disclosure-title">Ốm, nghỉ theo đơn vị</span><span class="group-meta">{{ unit_stats|length }} đơn vị báo cáo</span></summary>
+    <div class="table-scroll" role="region" aria-label="Thống kê ốm và nghỉ theo đơn vị" tabindex="0">
+      <table class="workspace-table">
+        <thead><tr><th scope="col">Đơn vị</th><th scope="col" class="number">Cán bộ ốm</th><th scope="col" class="number">Ngày-người ốm</th><th scope="col" class="number">Cán bộ nghỉ phép</th><th scope="col" class="number">Ngày-người nghỉ phép</th></tr></thead>
+        <tbody>
+          {% for row in branch_stats %}
+          <tr class="total-row"><th scope="row">{{ row.name }} (tổng trong phạm vi)</th><td class="number">{{ row.sick_people }}</td><td class="number">{{ row.sick_days }}</td><td class="number">{{ row.leave_people }}</td><td class="number">{{ row.leave_days }}</td></tr>
+          {% endfor %}
+          {% for row in unit_stats %}
+          <tr><td class="unit-cell">{{ row.name }}<small>Mã đơn vị {{ row.unit_id }}</small></td><td class="number">{{ row.sick_people }}</td><td class="number">{{ row.sick_days }}</td><td class="number">{{ row.leave_people }}</td><td class="number">{{ row.leave_days }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <details class="workspace-surface summary-statistics" {% if person %}open{% endif %}>
+    <summary><span class="disclosure-title">Thống kê từng cán bộ</span><span class="group-meta">{{ absences|map(attribute='user_id')|unique|list|length }} cán bộ vắng</span></summary>
+    {% if person_stats %}
+    <div class="table-scroll" role="region" aria-label="Thống kê ngày vắng từng cán bộ" tabindex="0">
+      <table class="workspace-table">
+        <thead><tr><th scope="col">Đơn vị</th><th scope="col">Cán bộ</th><th scope="col" class="number">Ngày ốm</th><th scope="col" class="number">Ngày nghỉ phép</th><th scope="col" class="number">Ngày vắng</th></tr></thead>
+        <tbody>
+          {% for row in person_stats %}
+          <tr><td class="unit-cell">{{ row.unit_name }}</td><td><strong>{{ row.name }}</strong><small>{{ row.username }}</small></td><td class="number">{{ row.sick }}</td><td class="number">{{ row.leave }}</td><td class="number">{{ row.absent }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<div class="workspace-empty"><p>Chưa có chi tiết cán bộ vắng trong kỳ và bộ lọc đã chọn.</p></div>{% endif %}
+  </details>
+
+  <details class="workspace-surface summary-statistics">
+    <summary><span class="disclosure-title">Chi tiết vắng mặt</span><span class="group-meta">{{ absences|length }} ngày-người</span></summary>
+    {% if absences %}
+    <div class="table-scroll" role="region" aria-label="Danh sách chi tiết các ngày cán bộ vắng mặt" tabindex="0">
+      <table class="workspace-table">
+        <thead><tr><th scope="col">Ngày</th><th scope="col">Đơn vị</th><th scope="col">Cán bộ</th><th scope="col">Lý do</th></tr></thead>
+        <tbody>
+          {% for row in absences %}
+          <tr><td class="date-cell">{{ row.day }}</td><td class="unit-cell">{{ row.unit_name }}</td><td>{{ row.name }}</td><td><span class="reason-label">{{ statuses.get(row.status, row.status) }}</span></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<div class="workspace-empty"><p>Không có chi tiết vắng mặt.</p></div>{% endif %}
+  </details>
+</div>
+<script src="/static/summary-period.js" defer></script>
+{% endblock %}

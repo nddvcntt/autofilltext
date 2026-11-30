@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% from 'icons.html' import icon, role_icons %}
+{% block content %}
+<div class="entry-grid">
+  {% include 'institute_panel.html' %}
+  <section class="entry-body">
+    <h1>Chọn vai trò thử nghiệm</h1>
+    <p class="entry-lead">Chọn vai trò để thử báo cáo và xem dữ liệu theo quyền tương ứng.</p>
+    <form action="/preview" method="post" class="role-list">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% for role in roles %}
+      <button type="submit" name="role" value="{{ role.key }}" class="role-row">
+        <span class="role-icon">{{ icon(role_icons[role.key]) }}</span>
+        <span class="role-text"><strong>{{ role.label }}</strong><span>{{ role.description }}</span></span>
+        {{ icon('arrow-right','role-arrow') }}
+      </button>
+      {% endfor %}
+    </form>
+  </section>
+</div>
+{% endblock %}

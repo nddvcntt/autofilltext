@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block extra_css %}<link rel="stylesheet" href="/static/summary.css">{% endblock %}
+{% block content %}
+<div class="workspace summary-workspace">
+  <header class="workspace-heading"><div><h1>Quân số trong ngày</h1><p>Ngày {{ display_day }}</p></div></header>
+  {% set day = days[0] %}
+  <section class="workspace-metrics" aria-label="Tổng quân số đã báo hôm nay">
+    <div class="workspace-metric"><span>Tổng quân số đã báo</span><strong>{{ day.totals.total }}</strong></div>
+    <div class="workspace-metric"><span>Có mặt</span><strong>{{ day.totals.present }}</strong></div>
+    <div class="workspace-metric"><span>Vắng mặt</span><strong>{{ day.totals.absent }}</strong></div>
+    <div class="workspace-metric"><span>Đơn vị đã báo</span><strong>{{ day.reported }} <small>/ {{ day.expected }}</small></strong></div>
+  </section>
+  <section class="workspace-surface" aria-labelledby="today-units-heading">
+    <header class="surface-heading"><div><h2 id="today-units-heading">Tình hình quân số từng đơn vị</h2><p>Số liệu tổng cộng các báo cáo đã gửi hôm nay. Đơn vị chưa báo hiển thị riêng.</p></div></header>
+    <div class="table-scroll" role="region" aria-label="Quân số từng đơn vị hôm nay" tabindex="0">
+      <table class="workspace-table">
+        <thead><tr><th scope="col">Đơn vị</th><th scope="col">Trạng thái</th><th scope="col" class="number">Tổng</th><th scope="col" class="number">Có mặt</th><th scope="col" class="number">Vắng</th><th scope="col" class="number">Phép</th><th scope="col" class="number">Ốm</th><th scope="col" class="number">Công tác</th><th scope="col" class="number">Đi học</th><th scope="col" class="number">Không lý do</th></tr></thead>
+        <tbody>
+          {% for group in day.groups %}
+          <tr class="total-row"><th scope="row">{{ group.name }} (tổng)</th><td>{{ group.reported }} / {{ group.expected }} đã báo</td>{% for key in ['total','present','absent','leave','sick','duty','study','unexplained'] %}<td class="number">{{ group.totals[key] }}</td>{% endfor %}</tr>
+          {% for row in group.rows %}
+          <tr><td class="unit-cell">{{ row.unit_name }}<small>Mã đơn vị {{ row.unit_id }}</small></td><td><span class="workspace-status {% if row.reported %}is-complete{% else %}is-pending{% endif %}">{% if row.reported %}Đã báo{% else %}Chưa báo{% endif %}</span></td>{% for key in ['total','present','absent','leave','sick','duty','study','unexplained'] %}<td class="number">{{ row[key] if row.reported else '—' }}</td>{% endfor %}</tr>
+          {% endfor %}
+          {% endfor %}
+          <tr class="total-row"><th scope="row">Tổng đã báo</th><td>{{ day.reported }} / {{ day.expected }}</td>{% for key in ['total','present','absent','leave','sick','duty','study','unexplained'] %}<td class="number">{{ day.totals[key] }}</td>{% endfor %}</tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="workspace-surface" aria-labelledby="today-absences-heading">
+    <header class="surface-heading"><div><h2 id="today-absences-heading">Cán bộ vắng hôm nay</h2></div><span class="surface-meta">{{ absences|map(attribute='user_id')|unique|list|length }} cán bộ</span></header>
+    {% if absences %}
+    <div class="table-scroll" role="region" aria-label="Cán bộ vắng và lý do trong ngày" tabindex="0">
+      <table class="workspace-table"><thead><tr><th scope="col">Đơn vị</th><th scope="col">Cán bộ</th><th scope="col">Lý do vắng</th></tr></thead>
+        <tbody>{% for row in absences %}<tr><td>{{ row.unit_name }}</td><td>{{ row.name }}</td><td>{{ statuses.get(row.status, row.status) }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% else %}<div class="workspace-empty"><p>Chưa có cán bộ vắng trong các báo cáo đã gửi hôm nay.</p></div>{% endif %}
+  </section>
+</div>
+{% endblock %}

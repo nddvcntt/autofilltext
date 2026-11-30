@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% from 'icons.html' import icon %}
+{% block content %}
+<div class="login-spread">
+  <div class="login-cover">
+    <img src="/static/media/architecture.webp" alt="" width="1000" height="1460">
+    <div class="cover-title"><strong>Phần mềm báo quân số</strong><span>Viện KH-CN quân sự</span></div>
+  </div>
+<section class="signin" aria-labelledby="login-title">
+  <div class="signin-heading">
+    <h1 id="login-title">Đăng nhập</h1>
+  </div>
+  {% if shared_login or preview_mode %}
+  {% if shared_login %}<p class="signin-note">Đăng nhập bằng tài khoản MailLocal của bạn.</p>
+  {% else %}<p class="signin-note">Sử dụng tài khoản thử nghiệm được cấp để báo quân số theo đơn vị.</p>{% endif %}
+  <form action="/login" method="post" class="signin-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="login-name">Tên đăng nhập</label>
+    <input id="login-name" name="username" value="{{ username }}" autocomplete="username" maxlength="128" required autofocus>
+    <label for="login-password">Mật khẩu</label>
+    <div class="password-control"><input id="login-password" type="password" name="password" autocomplete="current-password" maxlength="256" required {% if login_error %}aria-describedby="login-feedback"{% endif %}>
+      <button type="button" id="password-toggle" hidden aria-controls="login-password" aria-pressed="false" aria-label="Hiện mật khẩu">Hiện</button>
+    </div>
+    {% if login_error %}<p id="login-feedback" class="error" role="alert">{{ login_error }}</p>{% endif %}
+    <button class="button primary" type="submit">Đăng nhập {{ icon('arrow-right') }}</button>
+  </form>
+  {% if shared_login and sso_ready %}<a class="button" href="/auth/login">Đăng nhập SSO {{ icon('arrow-right') }}</a>{% endif %}
+  {% elif sso_ready %}<a class="button primary" href="/auth/login">Đăng nhập SSO {{ icon('arrow-right') }}</a>
+  {% else %}<p class="notice">SSO chưa được cấu hình. Vui lòng liên hệ quản trị viên.</p>{% endif %}
+<script src="/static/login.js" defer></script>
+</section>
+</div>
+{% endblock %}

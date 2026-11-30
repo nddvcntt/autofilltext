@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block extra_css %}<link rel="stylesheet" href="/static/forms.css">{% endblock %}
+{% block content %}
+<div class="workspace report-workspace legacy-report">
+  <header class="workspace-heading">
+    <h1>Báo quân số</h1>
+    <span class="workspace-status {% if data.report %}is-complete{% else %}is-pending{% endif %}">{% if data.report %}Đã báo trong ngày{% else %}Chưa báo trong ngày{% endif %}</span>
+  </header>
+
+  {% if directory.report_units|length > 1 %}
+  <form class="legacy-unit-picker" action="/report" method="get">
+    <label for="report-unit">Đơn vị báo cáo</label>
+    <select name="unit_id" id="report-unit">
+      {% for unit in directory.report_units %}<option value="{{ unit.id }}" {% if unit.id|string == data.unit_id|string %}selected{% endif %}>{{ unit.name }}</option>{% endfor %}
+    </select>
+    <button class="button" type="submit">Chọn đơn vị</button>
+  </form>
+  {% endif %}
+
+  <form action="/report" method="post" id="report-form" data-total="{{ data.roster|length }}" data-editable="{{ '1' if editable else '0' }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="unit_id" value="{{ data.unit_id }}">
+    <input type="hidden" name="day" value="{{ data.day }}">
+    <input type="hidden" name="expected_revision" value="{{ revision }}">
+    {% if not editable %}<p class="legacy-validation" role="status">Đã quá 08:00. Báo cáo chỉ còn quyền xem.</p>{% endif %}
+    <section class="legacy-report-sheet" aria-label="Thông tin báo quân số">
+      <dl class="legacy-report-facts">
+        <div><dt>Đơn vị</dt><dd>{{ unit_name }}</dd></div>
+        <div><dt>Ngày</dt><dd>{{ display_day }}</dd></div>
+        <div><dt>Người báo</dt><dd>{{ actor.full_name }}</dd></div>
+        <div><dt>Tổng quân số</dt><dd><strong>{{ data.roster|length }}</strong> cán bộ</dd></div>
+      </dl>
+
+      {% if data.roster %}
+      <section id="absence-entry" class="legacy-absence-entry" hidden aria-labelledby="absence-heading">
+        <div class="legacy-counts">
+          <label for="CoMat">Có mặt<input id="CoMat" type="number" min="0" max="{{ data.roster|length }}" value="{{ data.roster|selectattr('status', 'equalto', 'present')|list|length }}" readonly aria-describedby="present-help"></label>
+          <label for="VangMat">Vắng mặt<input id="VangMat" type="number" min="0" max="{{ data.roster|length }}" step="1" value="{{ data.roster|rejectattr('status', 'equalto', 'present')|list|length }}" required aria-controls="divVangMat" aria-describedby="absence-help"></label>
+        </div>
+        <p id="present-help" class="legacy-help">Quân số có mặt được tính từ tổng quân số và số người vắng.</p>
+        <h2 id="absence-heading">Cán bộ vắng mặt</h2>
+        <p id="absence-help" class="legacy-help">Nhập số người vắng, sau đó chọn họ tên và lý do cho từng người.</p>
+        <div id="absence-error" class="legacy-validation" role="alert" hidden></div>
+        <div id="divVangMat" class="table-scroll" role="region" aria-label="Danh sách cán bộ vắng mặt" tabindex="0">
+          <table id="tblVang" class="legacy-absence-table"><thead><tr><th scope="col">Họ tên</th><th scope="col">Lý do vắng</th></tr></thead><tbody id="absence-rows"></tbody></table>
+        </div>
+        <p id="no-absences" class="legacy-help" hidden>Toàn bộ cán bộ có mặt.</p>
+      </section>
+
+      <section id="roster-fallback" class="legacy-roster-fallback" aria-labelledby="roster-heading">
+        <h2 id="roster-heading">Danh sách quân số</h2>
+        <noscript><p class="legacy-help">Chọn trạng thái của từng cán bộ trong danh sách rồi lưu báo cáo.</p></noscript>
+        <div class="table-scroll" role="region" aria-label="Danh sách cán bộ và trạng thái" tabindex="0">
+          <table class="roster workspace-table">
+            <thead><tr><th scope="col">Cán bộ</th><th scope="col">Trạng thái trong ngày</th></tr></thead>
+            <tbody>
+              {% for person in data.roster %}
+              <tr><td><strong>{{ person.name }}</strong></td><td>
+                <label class="visually-hidden" for="person-{{ loop.index }}">Trạng thái của {{ person.name }}</label>
+                <select class="status-select" id="person-{{ loop.index }}" name="status_{{ person.user_id }}" data-person-name="{{ person.name }}" {% if not editable %}disabled{% endif %}>
+                  {% for value,label in statuses.items() %}<option value="{{ value }}" {% if person.status==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+              </td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="save-bar legacy-save">
+        <div class="save-feedback"><span id="roster-count" aria-live="polite" aria-atomic="true"></span><span id="report-save-state" class="form-help" role="status">{% if not editable %}Chế độ chỉ xem.{% elif data.report %}Báo cáo hiện tại đã được lưu.{% else %}Kiểm tra danh sách trước khi gửi báo cáo.{% endif %}</span></div>
+        {% if editable %}<button class="button primary" type="submit">{% if data.report %}Cập nhật báo cáo quân số{% else %}Báo quân số{% endif %}</button>{% endif %}
+      </footer>
+      {% else %}
+      <div class="workspace-empty"><h2>Đơn vị chưa có danh sách cán bộ</h2><p>Liên hệ quản trị viên để cập nhật danh mục trước khi báo quân số.</p></div>
+      {% endif %}
+    </section>
+  </form>
+
+  <section class="legacy-history" aria-labelledby="history-heading">
+    <h2 id="history-heading">Lịch sử báo quân số</h2>
+    {% if data.history %}
+    <div class="table-scroll" role="region" aria-label="Lịch sử báo cáo quân số" tabindex="0">
+      <table class="workspace-table history-table">
+        <thead><tr><th scope="col">Ngày</th><th scope="col">Người báo</th><th scope="col" class="number">Có mặt</th><th scope="col" class="number">Vắng</th><th scope="col" class="number">Phép</th><th scope="col" class="number">Ốm</th><th scope="col" class="number">Công tác</th><th scope="col" class="number">Đi học</th><th scope="col" class="number">Không lý do</th></tr></thead>
+        <tbody>
+          {% for row in data.history %}
+          <tr><td class="date-cell">{{ row.day }}</td><td>{{ row.reporter_name or row.reporter }}</td><td class="number">{{ row.present }}</td><td class="number">{{ row.absent }}</td><td class="number">{{ row.leave }}</td><td class="number">{{ row.sick }}</td><td class="number">{{ row.duty }}</td><td class="number">{{ row.study }}</td><td class="number">{{ row.unexplained }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="legacy-help">Chưa có lịch sử báo cáo.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

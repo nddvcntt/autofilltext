@@ -1,0 +1,4 @@
+{% set role_icons = {'ordinary':'building-community','planner':'clipboard-list','director':'building-bank','admin':'shield-check','staff':'users-group'} %}
+{% macro icon(name, cls='') -%}
+<img class="ui-icon {{ cls }}" src="/static/media/{{ name }}.svg" alt="" width="24" height="24">
+{%- endmacro %}

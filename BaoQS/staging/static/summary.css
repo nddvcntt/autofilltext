@@ -1,0 +1,229 @@
+/* The summary exposes branch totals first;
+native disclosures retain keyboard and no-JS use. */
+.summary-workspace .workspace-heading h1 {
+  font-size: 1.8rem;
+}
+
+.summary-workspace .workspace-filters {
+  margin-bottom: 0;
+  padding-bottom: 18px;
+}
+
+
+.summary-workspace .workspace-filters {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:end;
+}
+.summary-workspace .workspace-filters label { flex:1 1 130px; min-width:0; }
+.summary-workspace .workspace-filters .unit-filter { flex:2 1 180px; }
+.summary-workspace .workspace-filters label[hidden] { display:none; }
+.summary-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.summary-section-heading h2 {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+
+.summary-day {
+  background: var(--ws-surface);
+  border: 1px solid var(--ws-line);
+  border-radius: 7px;
+  margin-top: 12px;
+  min-width: 0;
+}
+
+.summary-workspace details > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 18px 20px;
+  min-height: 56px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--ws-ink);
+}
+
+.summary-workspace details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary-workspace details > summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  margin-right: 2px;
+}
+
+.summary-workspace details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.summary-workspace details > summary:hover {
+  background: var(--ws-subtle);
+}
+
+.summary-workspace details > summary:focus-visible {
+  outline: 3px solid var(--ws-focus);
+  outline-offset: -3px;
+}
+
+.summary-workspace details[open] > summary {
+  border-bottom: 1px solid var(--ws-line);
+}
+
+.disclosure-title {
+  font-size: .95rem;
+  font-weight: 600;
+}
+
+.day-coverage, .group-meta {
+  color: var(--ws-muted);
+  font-size: .82rem;
+}
+
+.day-numbers {
+  margin-left: auto;
+  color: var(--ws-muted);
+  font-size: .85rem;
+  display: flex;
+  gap: 20px;
+}
+
+.day-numbers strong {
+  color: var(--ws-ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  margin-left: 5px;
+}
+
+.summary-unit-groups {
+  padding: 12px 20px;
+  border-top: 1px solid var(--ws-line);
+}
+
+.summary-unit-group + .summary-unit-group {
+  border-top: 1px solid var(--ws-line);
+}
+
+.summary-workspace .summary-unit-group > summary {
+  padding: 14px 0;
+  min-height: 48px;
+}
+
+.summary-workspace .summary-unit-group .disclosure-title {
+  font-size: .87rem;
+  font-weight: 500;
+}
+
+.summary-workspace .summary-unit-group[open] > summary {
+  border-bottom: 0;
+}
+
+.summary-workspace .workspace-table .group-name {
+  min-width: 220px;
+  color: var(--ws-ink);
+  background: transparent;
+  font-size: .85rem;
+  white-space: normal;
+}
+
+.summary-workspace .workspace-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.summary-workspace .workspace-table tbody th {
+  position: static;
+}
+
+.summary-workspace .table-scroll {
+  max-height: min(560px, 65vh);
+  scrollbar-gutter: stable;
+}
+
+.summary-workspace .workspace-table :is(td, th) {
+  padding: 12px 16px;
+}
+
+.summary-workspace .workspace-table .unit-cell {
+  min-width: 250px;
+}
+
+.summary-workspace .workspace-table caption {
+  text-align: left;
+  padding: 10px 16px;
+  color: var(--ws-muted);
+  font-size: .8rem;
+}
+
+.summary-workspace .summary-group-rollup caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+
+.summary-workspace .summary-statistics {
+  border-radius: 7px;
+}
+
+.summary-workspace .summary-statistics > summary {
+  min-height: 62px;
+}
+
+@media (max-width: 740px) {
+  .summary-workspace .workspace-heading h1 {
+    font-size: 1.5rem;
+  }
+  .summary-workspace details > summary {
+    padding: 16px;
+    gap: 9px 12px;
+  }
+  .day-coverage {
+    flex-basis: calc(100% - 30px);
+    padding-left: 20px;
+  }
+  .day-numbers {
+    margin-left: 20px;
+    flex-basis: 100%;
+  }
+  .summary-unit-groups {
+    padding: 4px 16px;
+  }
+  .summary-section-heading {
+    display: block;
+  }
+  .summary-workspace .summary-unit-group .group-meta {
+    flex-basis: calc(100% - 25px);
+    padding-left: 20px;
+  }
+}
+
+@media print {
+  .summary-workspace details > summary {
+    break-after: avoid;
+  }
+  .summary-workspace .table-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+}

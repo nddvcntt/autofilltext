@@ -1,0 +1,45 @@
+{% from 'icons.html' import icon %}
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ title }} · Phần mềm báo quân số</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/portal.css">
+  {% if actor %}<link rel="stylesheet" href="/static/workspace.css">{% endif %}
+  {% block extra_css %}{% endblock %}
+</head>
+<body class="{{ 'signed-in' if actor else 'public-page' }}">
+  <a class="skip" href="#main">Đến nội dung</a>
+  <header class="portal-header"><div class="header-inner">
+    <a class="brand-link" href="/"><img class="brand-mark" src="/static/media/vien-kh-cnqs.png" width="42" height="42" alt=""><span><b>Phần mềm báo quân số</b><small>Viện KH-CN quân sự</small></span></a>
+    <div class="header-actions">
+      {% if preview_mode %}<span class="sandbox-label">{{ icon('flask') }} Dữ liệu mẫu</span>{% endif %}
+      {% if actor %}<span class="user-name"><strong>{{ actor.full_name }}</strong>{% if actor.unit_name %}<small>{{ actor.unit_name }}</small>{% endif %}</span>{% endif %}
+    </div>
+  </div></header>
+  {% if actor %}
+  <div class="app-shell"><aside class="sidebar">
+    <nav aria-label="Điều hướng chính">
+      <span class="menu-group">Quân số</span>
+      {% if actor.can_view_summary %}<a href="/today" {% if page=='today' %}aria-current="page"{% endif %}>{{ icon('clipboard-list') }} Quân số trong ngày</a>{% endif %}
+      {% if actor.can_view_summary %}<a href="/summary" {% if page=='summary' %}aria-current="page"{% endif %}>{{ icon('chart-bar') }} {% if actor.can_view_all %}Tổng hợp toàn viện{% else %}Tổng hợp đơn vị{% endif %}</a>{% endif %}
+      {% if actor.report_unit_ids %}<a href="/report" {% if page=='report' and (data.unit_id != 368 or actor.unit_id == 368) %}aria-current="page"{% endif %}>{{ icon('file-description') }} Báo quân số đơn vị</a>{% endif %}
+      {% if 368 in actor.report_unit_ids and actor.unit_id != 368 %}<a href="/report?unit_id=368" {% if page=='report' and data.unit_id == 368 %}aria-current="page"{% endif %}>{{ icon('building-bank') }} Báo Ban Giám đốc</a>{% endif %}
+      <span class="menu-group">Đăng ký</span>
+      <a href="/legacy/duty" {% if page=="legacy-duty" %}aria-current="page"{% endif %}>{{ icon('file-description') }} Đăng ký công tác</a>
+      <a href="/legacy/leave" {% if page=="legacy-leave" %}aria-current="page"{% endif %}>{{ icon('clipboard-list') }} Đăng ký nghỉ phép</a>
+      <a href="/legacy/outing" {% if page=="legacy-outing" %}aria-current="page"{% endif %}>{{ icon('logout') }} Đăng ký ra ngoài</a>
+      <a href="/legacy/holiday" {% if page=="legacy-holiday" %}aria-current="page"{% endif %}>{{ icon('building-bank') }} Các ngày lễ</a>
+    </nav>
+    <form class="logout" action="/auth/logout" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button quiet" type="submit">{{ icon('logout') }} Đăng xuất</button></form>
+  </aside><main tabindex="-1" id="main" class="main">
+  {% else %}<main tabindex="-1" id="main" class="public-main">{% endif %}
+    {% if notice %}<div class="notice" role="status">{{ notice }}</div>{% endif %}
+    {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>{% if actor %}</div>{% endif %}
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

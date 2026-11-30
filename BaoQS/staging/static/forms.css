@@ -1,0 +1,66 @@
+.report-workspace, .legacy-workspace {
+  --form-muted: #52616a;
+  --form-danger: #9d2e2e;
+  min-width: 0;
+  max-width: 100%;
+}
+.report-workspace :is(form,section,dl), .legacy-workspace :is(form,section) { min-width: 0; }
+.form-help { color: var(--form-muted); font-size: .875rem; line-height: 1.5; }
+.report-workspace .legacy-report-facts dd { overflow-wrap: anywhere; }
+.report-workspace .legacy-counts { align-items: start; }
+.report-workspace .legacy-counts input {
+  min-height: 46px;
+  width: 112px;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.report-workspace #CoMat { background: #f2f5f6; color: #43535d; }
+.report-workspace #VangMat { border-color: #687d89; }
+.report-workspace .legacy-absence-table select { min-height: 44px; }
+.report-workspace :is(input, select)[aria-invalid="true"] { border: 2px solid var(--form-danger); }
+.report-workspace .legacy-save {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: #fff;
+  margin-inline: -8px;
+  padding: 18px 8px;
+  box-shadow: 0 -5px 14px rgb(24 45 60 / .05);
+}
+.save-feedback { display: grid; gap: 4px; }
+.save-feedback #roster-count { font-variant-numeric: tabular-nums; font-weight: 600; }
+.report-workspace .legacy-history { margin-top: 36px; }
+.report-workspace .history-table { font-variant-numeric: tabular-nums; }
+.registration-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 24px; align-items: start; padding: 24px; }
+.registration-form label { min-width: 0; display: grid; gap: 8px; }
+.registration-form :is(input, select, textarea) { width: 100%; min-height: 44px; }
+.registration-form .registration-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ws-line, #dce3e7);
+}
+.legacy-workspace .button.danger { color: var(--form-danger); background: #fff; border-color: #d7bcbc; }
+.legacy-workspace .button.danger:hover { background: #fff1f1; border-color: var(--form-danger); }
+.report-workspace :is(input,select,button):focus-visible,
+.legacy-workspace :is(input,select,button,a):focus-visible {
+  outline: 3px solid #1e647f;
+  outline-offset: 3px;
+}
+.report-workspace .legacy-save button { min-height: 46px; }
+.registration-form [aria-invalid="true"] { border-color: var(--form-danger); }
+.report-workspace :is(input, select), .registration-form input { caret-color: #1e647f; }
+@media (max-width: 740px) {
+  .registration-form { grid-template-columns: 1fr; gap: 18px; }
+  .registration-form .registration-actions { align-items: stretch; flex-direction: column; gap: 14px; }
+  .legacy-workspace .legacy-unit-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+  .legacy-workspace .legacy-unit-picker .button { flex: 1 1 150px; justify-content: center; }
+  .report-workspace .legacy-save { position: static; align-items: stretch; flex-direction: column; gap: 14px; box-shadow: none; }
+  .report-workspace .legacy-save button { width: 100%; }
+  .report-workspace .table-scroll { max-width: 100%; }
+  .report-workspace .legacy-unit-picker select { width: 100%; }
+  .report-workspace .legacy-absence-table td { padding: 10px 8px; }
+}

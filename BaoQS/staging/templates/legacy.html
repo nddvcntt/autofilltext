@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block extra_css %}<link rel="stylesheet" href="/static/forms.css">{% endblock %}
+{% block content %}
+<div class="workspace legacy-workspace">
+  <header class="workspace-heading"><h1>{{ title }}</h1></header>
+  <nav class="legacy-unit-picker" aria-label="Chức năng đăng ký">
+    {% for key,definition in kinds.items() %}<a class="button {% if key==kind %}primary{% endif %}" href="/legacy/{{ key }}" {% if key==kind %}aria-current="page"{% endif %}>{{ definition[0] }}</a>{% endfor %}
+  </nav>
+
+  {% if kind != 'holiday' or is_admin %}
+  <section class="workspace-surface">
+    <header class="surface-heading"><div><h2>{% if kind=='holiday' %}Thêm hoặc cập nhật ngày lễ{% else %}Thông tin đăng ký{% endif %}</h2>{% if kind!='holiday' %}<p>Người đăng ký · {{ actor.full_name }}</p>{% endif %}</div></header>
+    <form method="post" action="/legacy/{{ kind }}" class="workspace-filters registration-form" data-registration-kind="{{ kind }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if kind in ['leave','duty'] %}
+      <label for="from-day">Từ ngày<input id="from-day" name="from_day" type="date" min="{{ today }}" value="{{ today }}" required></label>
+      <label for="to-day">Tới ngày<input id="to-day" name="to_day" type="date" min="{{ today }}" value="{{ today }}" required></label>
+      <label for="location">Địa điểm<input id="location" name="location" type="text" maxlength="256" required></label>
+      {% if kind=='duty' %}<label for="work">Nội dung công tác<input id="work" name="work" type="text" maxlength="256" required></label>{% endif %}
+      {% elif kind=='outing' %}
+      <label for="day">Ngày<input id="day" name="day" type="date" min="{{ today }}" max="{{ today }}" value="{{ today }}" required></label>
+      <label for="from-hour">Giờ đi<input id="from-hour" name="from_hour" type="number" min="8" max="17" value="{{ next_hour }}" step="1" required></label>
+      <label for="to-hour">Giờ về<input id="to-hour" name="to_hour" type="number" min="8" max="17" value="{{ next_hour }}" step="1" required></label>
+      <label for="pass-no">Số giấy ra vào<input id="pass-no" name="pass_no" type="text" maxlength="50" aria-describedby="pass-help" required></label>
+      <label for="destination">Nơi đến<input id="destination" name="destination" type="text" maxlength="256" required></label>
+      <label for="work">Nội dung công việc<input id="work" name="work" type="text" maxlength="256" required></label>
+      {% else %}
+      <label for="holiday-day">Ngày lễ<input id="holiday-day" name="day" type="date" required></label>
+      <label for="reason">Lý do<input id="reason" name="reason" type="text" maxlength="256" required></label>
+      {% endif %}
+      <div class="registration-actions"><span class="form-help">{% if kind=='holiday' %}Ngày lễ trùng ngày sẽ được cập nhật lý do.{% else %}Thông tin được lưu cho tài khoản của bạn.{% endif %}</span><button class="button primary" type="submit">{% if kind=='holiday' %}Lưu ngày lễ{% elif kind=='leave' %}Đăng ký nghỉ phép{% elif kind=='duty' %}Đăng ký công tác{% else %}Đăng ký ra ngoài{% endif %}</button></div>
+    </form>
+    {% if kind=='outing' %}<div class="surface-heading"><p id="pass-help">Đăng ký giờ ra ngoài từ 8 đến 17 giờ trong hôm nay. Số giấy được lưu theo thông tin bạn nhập, chưa được đối chiếu với danh mục giấy ra vào cũ.</p></div>{% endif %}
+  </section>
+  {% elif kind=='holiday' %}<p class="legacy-help">Tài khoản được xem danh mục ngày lễ. Quản trị viên thực hiện thêm, sửa và xóa.</p>{% endif %}
+
+  <section class="workspace-surface" aria-labelledby="legacy-history-heading">
+    <header class="surface-heading"><div><h2 id="legacy-history-heading">{% if kind=='holiday' %}Danh mục ngày lễ{% else %}Lịch sử đăng ký của bạn{% endif %}</h2></div></header>
+    {% if history %}
+    <div class="table-scroll" role="region" aria-label="Lịch sử đăng ký" tabindex="0">
+      <table class="workspace-table">
+        <thead><tr>
+          {% if kind in ['leave','duty'] %}<th scope="col">Ngày đi</th><th scope="col">Ngày về</th><th scope="col">Địa điểm</th>{% if kind=='duty' %}<th scope="col">Công việc</th>{% endif %}
+          {% elif kind=='outing' %}<th scope="col">Ngày</th><th scope="col">Giờ đi</th><th scope="col">Giờ về</th><th scope="col">Nơi đến</th><th scope="col">Công việc</th><th scope="col">Số giấy</th>
+          {% else %}<th scope="col">Ngày lễ</th><th scope="col">Lý do</th>{% endif %}
+          <th scope="col">Thao tác</th>
+        </tr></thead>
+        <tbody>{% for item in history %}<tr>
+          {% if kind in ['leave','duty'] %}<td>{{ item.from_day.strftime('%d/%m/%Y') }}</td><td>{{ item.to_day.strftime('%d/%m/%Y') }}</td><td>{{ item.location }}</td>{% if kind=='duty' %}<td>{{ item.work }}</td>{% endif %}
+          {% elif kind=='outing' %}<td>{{ item.day.strftime('%d/%m/%Y') }}</td><td>{{ '%02d'|format(item.from_hour) }}:00</td><td>{{ '%02d'|format(item.to_hour) }}:59</td><td>{{ item.destination }}</td><td>{{ item.work }}</td><td>{{ item.pass_no }}</td>
+          {% else %}<td>{{ item.day.strftime('%d/%m/%Y') }}</td><td>{{ item.reason }}</td>{% endif %}
+          <td>{% if item.can_delete %}
+            <form method="post" action="/legacy/{{ kind }}/{{ item.day.isoformat() if kind=='holiday' else item.id }}/delete" data-confirm="{% if kind=='holiday' %}Xóa ngày lễ {{ item.day.strftime('%d/%m/%Y') }} khỏi danh mục?{% else %}Xóa đăng ký {{ title|lower }} {% if kind in ['leave','duty'] %}từ {{ item.from_day.strftime('%d/%m/%Y') }} đến {{ item.to_day.strftime('%d/%m/%Y') }}{% else %}ngày {{ item.day.strftime('%d/%m/%Y') }}{% endif %}?{% endif %}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button danger" type="submit" aria-label="Xóa {% if kind=='holiday' %}ngày lễ {{ item.day.strftime('%d/%m/%Y') }}{% else %}đăng ký số {{ item.id }}{% endif %}">Xóa</button>
+            </form>
+          {% else %}—{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% else %}<div class="workspace-empty"><p>{% if kind=='holiday' %}Chưa có ngày lễ trong danh mục.{% else %}Chưa có đăng ký.{% endif %}</p></div>{% endif %}
+  </section>
+</div>
+{% endblock %}
