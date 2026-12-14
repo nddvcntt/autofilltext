@@ -168,3 +168,12 @@ Deploy staging lên .224 — bằng chứng:
 - SHA-256 của `/srv/staging/store.py` trong `baoqs-shared` (`36e69262ad5796c1548699c580334ef89db68e3e5c588187d419b9da0a293cac`) khớp gói lưu trữ từ commit `5a0755d3`.
 - HTTPS công khai: `/healthz` (`200`, `sso_ready=true`), `/login` (`200`), `/api/auth/sso/login` (`307` tới Elego), `/summary` (`303 /auth/login?next=/summary`), `/today` và `/report` (`303 /login`).
 - Hạn chế: kiểm chứng sau đăng nhập dùng session cookie tạo bằng `SharedLoginSettings` trong container vì chưa bấm đăng nhập mật khẩu/SSO trực tiếp trên trình duyệt người dùng.
+
+14/12/2026 (bản vá 3) — Kiểm chứng trang chủ `/today` và giao diện gọn mật độ (commit `9cd043da6a790e988a7e455931e7d0b5119a5c67`, image `baoqs-web:9cd043da`):
+
+- Pytest cục bộ (`python -m pytest -q staging`): **94 passed, 12 skipped** (thêm `test_signed_in_home_redirects_to_today`).
+- Backtest PostgreSQL 16 trên server test (`staging/server_test.py` trong `baoqs-web:9cd043da`): **34/34 PASS**.
+- Kiểm thử `TestClient` trong container `baoqs-shared` cho 3 vai trò (`superadmin` uid=265, `co_quan` uid=1005, `institute_room` uid=230): `GET /` trả `303 /today`; `/today`, `/summary`, `/report` đều trả `200 OK`, không còn nhãn `"Mã đơn vị"`.
+- Đối chiếu SHA-256: 7 tệp thay đổi (`app.py`, `auth.py`, `templates/today.html`, `static/app.css`, `static/portal.css`, `static/workspace.css`, `static/summary.css`) trong `baoqs-shared` khớp gói lưu trữ từ commit `9cd043da`.
+- HTTPS công khai: `/healthz`, `/login`, `/static/{workspace,summary,portal,app}.css` đều trả `200`.
+- Hạn chế: chưa chụp/đo lại pixel trực tiếp trên trình duyệt sau khi triển khai `9cd043da`.

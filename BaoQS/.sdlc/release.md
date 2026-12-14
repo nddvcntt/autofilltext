@@ -80,3 +80,9 @@ Rollback: đặt lại `BAOQS_IMAGE=baoqs-web:ui-20261211-1054` trong `~/baoqs/d
 - Commit sửa lỗi: `5a0755d305137898e41e44ff265ede152ee108cf` trên nhánh `codex/baoqs-test-20261214` (`staging/store.py` bổ sung `_active_legacy_map` và `_specialized_institutes` chỉ gộp mã cũ khi đơn vị cũ đã khóa và đơn vị mới active dưới gốc `255`; thêm test hồi quy trong `staging/test_store.py`).
 - Docker image: `baoqs-web:5a0755d3` (`sha256:c35897079a026167ee973e596a234cf5b42e28e41303c75d76128db6464c8eae`), container `baoqs-shared` đang `healthy` (cùng cấu hình `shared.env`, không đổi schema DB).
 - Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-5a0755d3 baoqs-shared && docker start baoqs-shared`.
+
+14/12/2026 (bản vá 3) — Đặt `/today` ("Quân số trong ngày") làm trang chủ mặc định khi đăng nhập và tối ưu mật độ hiển thị trên toàn ứng dụng (`app.py`, `auth.py`, `templates/today.html`, `static/{app,portal,workspace,summary}.css`).
+
+- Commit: `9cd043da6a790e988a7e455931e7d0b5119a5c67` trên nhánh `codex/baoqs-test-20261214`.
+- Docker image: `baoqs-web:9cd043da` (`sha256:b2798f5ba35b8b66df701da077f84e5ddcd4931cab3bc584099afd14c7d00cdf`), container `baoqs-shared` đang `healthy` (không đổi schema DB).
+- Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-9cd043da baoqs-shared && docker start baoqs-shared`.
