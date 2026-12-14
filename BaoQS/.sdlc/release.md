@@ -105,3 +105,9 @@ Rollback: đặt lại `BAOQS_IMAGE=baoqs-web:ui-20261211-1054` trong `~/baoqs/d
 - Commit: `2b948a98f9bff0d4b35239c635d7c829b12349a6` trên nhánh `codex/baoqs-test-20261214`.
 - Docker image: `baoqs-web:2b948a98` (`sha256:8d0d8cc0e82c1f2756e8892b411b8724de47b68794a2b7e5078b7e6a42bacf91`), container `baoqs-shared` đang `healthy` (không đổi schema DB).
 - Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-2b948a98 baoqs-shared && docker start baoqs-shared`.
+
+14/12/2026 (bản vá 7) — Sửa cột `Đơn vị` hiển thị 1 dòng dư nhẹ (`width: 1%; min-width: max-content; white-space: nowrap; padding-right: 28px` trên desktop, tự xuống dòng trên màn hình `<= 740px`) và chuẩn hoá toàn bộ giao diện theo `/impeccable` (chế độ Operate): thống nhất font `Be Vietnam Pro` trong `app.css`, đồng bộ token & chế độ dark-mode cho `.workspace`/`forms.css`/`app.css`, cân bằng chiều cao các ô nhập vắng trên `/report`, bọc `table-scroll` cho bảng phòng trên `/today` & `/summary`, chuẩn hoá thẻ card lịch sử `/report`, sửa đường viền kép ở `/legacy/outing` và định kiểu thẻ `.error-page`.
+
+- Commit: `448f3e95e476272690ec623f7fc937f19c5d199e` trên nhánh `codex/baoqs-test-20261214`.
+- Docker image: `baoqs-web:448f3e95` (`sha256:a18cfc97daea3f0c038dc2c70860eaf19ff1f8fdca146a996fc5100896b419f6`), container `baoqs-shared` đang `healthy` (không đổi schema DB).
+- Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-448f3e95 baoqs-shared && docker start baoqs-shared`.

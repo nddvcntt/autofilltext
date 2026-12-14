@@ -207,3 +207,13 @@ Deploy staging lên .224 — bằng chứng:
 - Đối chiếu SHA-256: 7 tệp thay đổi (`store.py`, `app.py`, `templates/{today,summary,report}.html`, `static/{workspace,summary}.css`) khớp 100%.
 - HTTPS công khai: `/healthz`, `/login`, `/static/summary.css`, `/static/workspace.css` trả `200`.
 - Hạn chế: kiểm chứng HTML/CSS trên `/today` và `/summary` bằng `TestClient` trong container; chưa chụp ảnh lại từ trình duyệt sau deploy `2b948a98`.
+
+14/12/2026 (bản vá 7 — `/impeccable` UI polish & sửa độ rộng cột Đơn vị 1 dòng) — Kiểm chứng trên commit `448f3e95e476272690ec623f7fc937f19c5d199e`, image `baoqs-web:448f3e95`:
+
+- Quét tĩnh `impeccable detect staging --json`: trước sửa có 1 cảnh báo `overused-font` (`Inter` ở `staging/static/app.css`); sau sửa trả về `[]` (exit code 0, không còn cảnh báo).
+- Pytest cục bộ (`python -m pytest -q staging`): **97 passed, 13 skipped** (cả trên workspace chính lẫn worktree trước commit).
+- Backtest PostgreSQL 16 trên server test (`staging/server_test.py` trong `baoqs-web:448f3e95` gắn `--network container:<pg16>`): **40/40 PASS** (`RESULT: PASS — mọi ca kiểm tra đạt`).
+- Đối chiếu SHA-256 của toàn bộ 9 tệp thay đổi (`static/{app,workspace,summary,forms,portal}.css`, `templates/{today,summary,report,legacy}.html`) trong container `baoqs-shared` đang chạy (`healthy`) khớp 100% với gói lưu trữ từ commit `448f3e95`.
+- Kiểm thử `TestClient` trong container `baoqs-shared` cho 3 vai trò (`uid=265`, `1005`, `230`): tất cả 8 đường dẫn (`/`, `/today`, `/summary`, `/report`, `/legacy/duty`, `/legacy/leave`, `/legacy/outing`, `/legacy/holiday`) đều `200 OK`; xác nhận `unit-cell`, `table-scroll`, `workspace-surface legacy-history`, `surface-footnote` xuất hiện đúng.
+- HTTPS công khai: `/healthz`, `/login`, `/static/{app,portal,workspace,summary,forms}.css` đều trả `200`; `/static/workspace.css` chứa `min-width: max-content` và `/static/app.css` chứa `"Be Vietnam Pro"`.
+- Hạn chế: kiểm chứng sau triển khai dùng quét tĩnh + `TestClient` trong container + HTTPS công khai; chưa chụp ảnh hiển thị trực tiếp từ trình duyệt của người dùng sau bản vá 7.
