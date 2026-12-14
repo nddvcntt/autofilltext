@@ -177,3 +177,13 @@ Deploy staging lên .224 — bằng chứng:
 - Đối chiếu SHA-256: 7 tệp thay đổi (`app.py`, `auth.py`, `templates/today.html`, `static/app.css`, `static/portal.css`, `static/workspace.css`, `static/summary.css`) trong `baoqs-shared` khớp gói lưu trữ từ commit `9cd043da`.
 - HTTPS công khai: `/healthz`, `/login`, `/static/{workspace,summary,portal,app}.css` đều trả `200`.
 - Hạn chế: chưa chụp/đo lại pixel trực tiếp trên trình duyệt sau khi triển khai `9cd043da`.
+
+14/12/2026 (bản vá 4) — Kiểm chứng bổ sung địa điểm, thời gian vắng và tự động điền nhiều ngày (commit `359335f4109686741fcb5f8c6ffb494d8be28b65`, image `baoqs-web:359335f4`):
+
+- Pytest cục bộ (`python -m pytest -q staging`): **95 passed, 13 skipped** (thêm `test_report_form_has_location_and_date_range_and_validation` trong `tests/test_ui.py` và `test_absence_location_date_range_and_multiday_carryover` trong `test_store.py` chạy qua PostgreSQL thật).
+- Backtest PostgreSQL 16 trên server test (`staging/server_test.py` trong `baoqs-web:359335f4`): **38/38 PASS**, xác nhận từ chối `absent_to < absent_from`, tự động điền vắng nhiều ngày sang hôm sau (`carried_count == 1`), và khi sửa lại về `present` thì buổi kế tiếp không tự động điền nữa (`carried_count == 0`).
+- Migration `maillocal_db`: kiểm tra `\d baoqs.entries` xác nhận đủ 3 cột mới, `entries_absent_range_check` và index `entries_user_day`.
+- Kiểm thử `TestClient` trong `baoqs-shared` cho 3 vai trò (`superadmin` uid=265, `co_quan` uid=1005, `institute_room` uid=230): `/report`, `/today`, `/summary` trả `200 OK`; `/report` có đủ `"Địa điểm"`, `"Thời gian"`, `absent_from_`, `absent_to_`.
+- Đối chiếu SHA-256: 7 tệp thay đổi (`store.py`, `app.py`, `templates/{report,today,summary}.html`, `static/{app.js,workspace.css}`) trong `baoqs-shared` khớp gói lưu trữ từ commit `359335f4`.
+- HTTPS công khai: `/healthz`, `/login`, `/static/app.js`, `/static/workspace.css` trả `200`.
+- Hạn chế: chưa bấm thao tác bảng JS trực tiếp trên trình duyệt thật sau deploy `359335f4`.

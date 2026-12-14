@@ -86,3 +86,10 @@ Rollback: đặt lại `BAOQS_IMAGE=baoqs-web:ui-20261211-1054` trong `~/baoqs/d
 - Commit: `9cd043da6a790e988a7e455931e7d0b5119a5c67` trên nhánh `codex/baoqs-test-20261214`.
 - Docker image: `baoqs-web:9cd043da` (`sha256:b2798f5ba35b8b66df701da077f84e5ddcd4931cab3bc584099afd14c7d00cdf`), container `baoqs-shared` đang `healthy` (không đổi schema DB).
 - Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-9cd043da baoqs-shared && docker start baoqs-shared`.
+
+14/12/2026 (bản vá 4) — Bổ sung địa điểm, khoảng thời gian vắng (mặc định từ hôm nay đến hôm nay) và tự động điền vắng nhiều ngày cho các buổi báo cáo sau trên `/report`, hiển thị trên `/today` và `/summary`.
+
+- Commit: `359335f4109686741fcb5f8c6ffb494d8be28b65` trên nhánh `codex/baoqs-test-20261214`.
+- Docker image: `baoqs-web:359335f4` (`sha256:8c1b3db1733fcb4e307bf9c1eaeb659fac62ae7ee11255e85357ff84268c727a`), container `baoqs-shared` đang `healthy`.
+- Sao lưu & Migration DB (`maillocal_db`): dump schema `baoqs` ra `/home/qldv/baoqs/releases/359335f4/baoqs-before-359335f4.dump` (19K); chạy trong một transaction: thêm cột `location`, `absent_from`, `absent_to`, ràng buộc `entries_absent_range_check` (`absent_to >= absent_from`) và index `entries_user_day(user_id, day DESC)`.
+- Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-359335f4 baoqs-shared && docker start baoqs-shared`. Migration DB là bổ sung cột/index mới (nullable / default `''`), không ảnh hưởng bản `9cd043da`.
