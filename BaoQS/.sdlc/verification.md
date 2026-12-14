@@ -229,3 +229,11 @@ Deploy staging lên .224 — bằng chứng:
   - `TestClient` trong `baoqs-shared`: `uid=265`, `1005`, `230` đạt `200 OK` trên `/today`, `/summary`, `/report`; tài khoản chức năng bị loại khỏi quân số (`uid=955` `admin.vtl`) có `report_units=0` và vẫn vào `/today`, `/summary` trả `200 OK`.
 - Đối chiếu SHA-256 `staging/store.py` (`e0fbf66ce1fdff908df2c2a4124a72f87ad8facb54ee2877a19b0da6328b942a`) khớp 100%; HTTPS công khai `/healthz` và `/login` trả `200`.
 - Hạn chế: kiểm chứng dữ liệu và màn hình sau đăng nhập thực hiện qua `TestClient` trong container và truy vấn chỉ đọc; chưa chụp lại giao diện trình duyệt sau bản vá 8.
+
+15/12/2026 (bản vá 9 — siết chặt Tuỳ chọn A: chỉ loại tài khoản quản trị/chức danh trùng tên ở cấp viện) — Kiểm chứng trên commit `9ef1adf905ada0f9007af1db1b5cd65ad06f14ce`, image `baoqs-web:9ef1adf9`:
+
+- Pytest cục bộ (`python -m pytest -q staging`): **98 passed, 13 skipped** (cập nhật `test_direct_institute_duplicate_names_excluded_from_counts_and_roster` xác nhận loại tài khoản `admin`/`tlkh`, giữ lại tài khoản cá nhân `member` trùng tên).
+- Backtest PostgreSQL 16 trên server test (`staging/server_test.py` trong `baoqs-web:9ef1adf9`): **41/41 PASS** (xác nhận loại `dup_admin` nhưng giữ `nested_personal`).
+- Kiểm tra trên dữ liệu thực tế `maillocal_db` trong `baoqs-shared` (`healthy`): vẫn giữ chính xác **`79` đầu mối báo cáo** và **`947` quân số** (`24/263/265` = `0`, `259/262` = `1`), `TestClient` `200 OK` cho `uid=230, 265, 955, 1005`.
+- Đối chiếu SHA-256 `staging/store.py` (`2810ee9552b61308d6c8830ca103b410443672536ff5bcd6530cd2a9a35e8c8d`) khớp 100%; HTTPS công khai `/healthz` và `/login` trả `200`.
+- Hạn chế: kiểm chứng trên `TestClient` và truy vấn chỉ đọc; chưa chụp lại trình duyệt trực tiếp sau bản vá 9.

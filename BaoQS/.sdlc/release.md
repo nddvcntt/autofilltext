@@ -117,3 +117,9 @@ Rollback: đặt lại `BAOQS_IMAGE=baoqs-web:ui-20261211-1054` trong `~/baoqs/d
 - Commit: `80b791bc3fdc204e6a5d5a973291bc76b0a64c10` (mã nguồn chính ở `189643dc3babbad5c5ca66a63ad12ea3d0698975`) trên nhánh `codex/baoqs-test-20261214`.
 - Docker image: `baoqs-web:80b791bc` (`sha256:4347a7b8c8a4623abd5b36a0d51fc820e1569228eae9ea74057cc2ed84126136`), container `baoqs-shared` đang `healthy` (`79` đầu mối báo cáo, `947` quân số; không đổi schema DB).
 - Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-80b791bc baoqs-shared && docker start baoqs-shared`.
+
+15/12/2026 (bản vá 9 — Tuỳ chọn A) — Siết chặt điều kiện loại tài khoản trực tiếp viện trong `staging/store.py` (`_FUNCTIONAL_TOKENS`, `_is_functional_account`): chỉ loại khỏi quân số/báo cáo khi tài khoản trực tiếp viện vừa trùng tên trong cùng viện chuyên ngành vừa là tài khoản quản trị hoặc chức danh (`role == 'admin'` hoặc `username` chứa `admin`, `tbkh`, `tlkh`, `tbth`), bảo đảm tài khoản cá nhân thật trùng họ tên không bị lọc nhầm.
+
+- Commit: `9ef1adf905ada0f9007af1db1b5cd65ad06f14ce` trên nhánh `codex/baoqs-test-20261214`.
+- Docker image: `baoqs-web:9ef1adf9` (`sha256:2f097a56a70f5c7428e9506121799ebdc81b05b45fd6245a0233eccecd920eba`), container `baoqs-shared` đang `healthy` (`79` đầu mối báo cáo, `947` quân số; không đổi schema DB).
+- Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-9ef1adf9 baoqs-shared && docker start baoqs-shared`.
