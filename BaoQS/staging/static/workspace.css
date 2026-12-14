@@ -13,6 +13,11 @@
   --ws-pending: #885c27;
   --ws-pending-bg: #fbf0dc;
   --ws-focus: #3881ae;
+  --ws-branch: #f4f7fa;
+  --ws-danger: #9d2e2e;
+  --ws-danger-bg: #fff1f1;
+  --ws-danger-border: #dfb8b8;
+  --ws-input-border: #b8c6d2;
   color: var(--ws-ink);
   display: grid;
   gap: 10px;
@@ -37,6 +42,34 @@ body[data-theme="dark"] .workspace {
   --ws-pending: #eac68a;
   --ws-pending-bg: #4b3d27;
   --ws-focus: #a2d4f2;
+  --ws-branch: #1c3144;
+  --ws-danger: #f5a6a0;
+  --ws-danger-bg: #472424;
+  --ws-danger-border: #7d4545;
+  --ws-input-border: #4a667e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .workspace {
+    --ws-surface: #172b3d;
+    --ws-subtle: #203448;
+    --ws-ink: #e5edf6;
+    --ws-muted: #b2c5d7;
+    --ws-line: #354e63;
+    --ws-accent: #9dc7e9;
+    --ws-accent-hover: #b8d9f2;
+    --ws-accent-soft: #294761;
+    --ws-complete: #b5e2c1;
+    --ws-complete-bg: #254a37;
+    --ws-pending: #eac68a;
+    --ws-pending-bg: #4b3d27;
+    --ws-focus: #a2d4f2;
+    --ws-branch: #1c3144;
+    --ws-danger: #f5a6a0;
+    --ws-danger-bg: #472424;
+    --ws-danger-border: #7d4545;
+    --ws-input-border: #4a667e;
+  }
 }
 
 .workspace-heading {
@@ -102,17 +135,33 @@ body[data-theme="dark"] .workspace {
   border-color: var(--ws-accent-hover);
 }
 
+.workspace .button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.workspace form[aria-busy="true"] .button:disabled {
+  cursor: wait;
+}
+
 .workspace input,
 .workspace select {
   min-height: 36px;
   padding: 6px 10px;
-  border: 1px solid var(--ws-line);
+  border: 1px solid var(--ws-input-border);
   border-radius: 6px;
   color: var(--ws-ink);
   background: var(--ws-surface);
   font-size: .875rem;
   line-height: 1.4;
   caret-color: var(--ws-accent);
+}
+
+.workspace :is(input, select):disabled {
+  background: var(--ws-subtle);
+  color: var(--ws-muted);
+  cursor: not-allowed;
+  opacity: .8;
 }
 
 .workspace input::placeholder {
@@ -282,6 +331,12 @@ body[data-theme="dark"] .workspace {
   font-size: .8rem;
   font-weight: 600;
   white-space: nowrap;
+  box-shadow: inset 0 -1px 0 var(--ws-line);
+}
+
+.workspace .workspace-table :is(th, td).number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .workspace .workspace-table tbody tr:hover {
@@ -302,14 +357,23 @@ body[data-theme="dark"] .workspace {
   margin-top: 3px;
 }
 
-.workspace .workspace-table .unit-cell {
-  width: 205px;
-  min-width: 140px;
-  max-width: 220px;
-  white-space: normal;
+.workspace .workspace-table .unit-cell,
+.workspace .workspace-table .group-name,
+.workspace .workspace-table .total-row > th:first-child,
+.workspace .workspace-table .branch-row > th:first-child {
+  width: 1%;
+  min-width: max-content;
+  white-space: nowrap;
+  padding-right: 28px;
+}
+
+.workspace .workspace-table .branch-row > td:nth-child(2),
+.workspace .workspace-table .total-row > td:nth-child(2) {
+  white-space: nowrap;
 }
 
 .workspace .workspace-table .date-cell {
+  width: 1%;
   color: var(--ws-muted);
   white-space: nowrap;
 }
@@ -326,7 +390,7 @@ body[data-theme="dark"] .workspace {
 }
 
 .workspace .workspace-table .branch-row {
-  background: #f5f8fb;
+  background: var(--ws-branch);
 }
 
 .workspace .workspace-table .branch-row th {
@@ -334,11 +398,11 @@ body[data-theme="dark"] .workspace {
   font-weight: 600;
   background: transparent;
   text-align: left;
-  white-space: normal;
+  white-space: nowrap;
 }
 
 .workspace .workspace-table .sub-unit-row .unit-cell {
-  padding-left: 16px;
+  padding-left: 20px;
 }
 
 .carried-tag {
@@ -548,6 +612,16 @@ body[data-theme="dark"] .workspace {
   }
   .workspace .workspace-table :is(td, th) {
     padding: 7px 8px;
+  }
+  .workspace .workspace-table .unit-cell,
+  .workspace .workspace-table .group-name,
+  .workspace .workspace-table .total-row > th:first-child,
+  .workspace .workspace-table .branch-row > th:first-child {
+    width: auto;
+    min-width: 165px;
+    max-width: 240px;
+    white-space: normal;
+    padding-right: 10px;
   }
   .workspace .roster td:first-child {
     min-width: 140px;
@@ -768,13 +842,14 @@ body[data-theme="dark"] .workspace {
 }
 
 .absence-dates input[type="date"] {
-  min-width: 130px;
-  flex: 1 1 130px;
+  min-width: 122px;
+  flex: 1 1 122px;
+  font-variant-numeric: tabular-nums;
 }
 
 .legacy-validation {
-  color: #99382d;
-  background: #fff0ec;
+  color: var(--ws-danger);
+  background: var(--ws-danger-bg);
   padding: 9px 12px;
   margin: 8px 0;
   border-radius: 4px;
@@ -782,7 +857,7 @@ body[data-theme="dark"] .workspace {
 }
 
 .legacy-report :is(select, input)[aria-invalid="true"] {
-  border-color: #99382d;
+  border-color: var(--ws-danger);
 }
 
 .legacy-save {

@@ -155,13 +155,10 @@ QuanSoTrongNgay form; the app's own palette is kept). */
 }
 
 .summary-workspace .workspace-table .group-name {
-  width: 205px;
-  min-width: 140px;
-  max-width: 220px;
   color: var(--ws-ink);
   background: transparent;
   font-size: .85rem;
-  white-space: normal;
+  text-align: left;
 }
 
 .summary-workspace .workspace-table th {
@@ -183,16 +180,13 @@ QuanSoTrongNgay form; the app's own palette is kept). */
   padding: 7px 10px;
 }
 
-.summary-workspace .workspace-table th:first-child,
-.summary-workspace .workspace-table .unit-cell {
-  width: 205px;
-  min-width: 140px;
-  max-width: 220px;
-  white-space: normal;
-}
-
-.summary-workspace .workspace-table th:nth-child(2) {
-  width: 112px;
+.summary-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  font-size: .84rem;
+  color: var(--ws-muted);
 }
 
 .summary-workspace .workspace-table caption {
@@ -221,9 +215,15 @@ QuanSoTrongNgay form; the app's own palette is kept). */
   min-height: 40px;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .summary-workspace details > summary::before {
+    transition: transform .15s ease;
+  }
+}
+
 @media (max-width: 740px) {
   .summary-workspace .workspace-heading h1 {
-    font-size: 1.5rem;
+    font-size: 1.2rem;
   }
   .summary-workspace details > summary {
     padding: 16px;

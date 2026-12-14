@@ -89,8 +89,8 @@
     </section>
   </form>
 
-  <section class="legacy-history" aria-labelledby="history-heading">
-    <h2 id="history-heading">Lịch sử báo quân số</h2>
+  <section class="workspace-surface legacy-history" aria-labelledby="history-heading">
+    <header class="surface-heading"><div><h2 id="history-heading">Lịch sử báo quân số</h2></div>{% if data.history %}<span class="surface-meta">{{ data.history|length }} ngày gần nhất</span>{% endif %}</header>
     {% if data.history %}
     <div class="table-scroll" role="region" aria-label="Lịch sử báo cáo quân số" tabindex="0">
       <table class="workspace-table history-table">
@@ -102,7 +102,7 @@
         </tbody>
       </table>
     </div>
-    {% else %}<p class="legacy-help">Chưa có lịch sử báo cáo.</p>{% endif %}
+    {% else %}<div class="workspace-empty"><p>Chưa có lịch sử báo cáo.</p></div>{% endif %}
   </section>
 </div>
 {% endblock %}

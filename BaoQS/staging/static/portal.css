@@ -90,6 +90,7 @@
   .role-row:hover,.role-row:focus-visible { background:#29493b; }
   .role-arrow,.sandbox-label img,.sidebar .ui-icon { filter:invert(1); }
   .login-grid .button.primary { background:#145b49; color:#fff; }
+  .signin-form .button { background:#2f6590; color:#fff; }
 }
 /* Desktop application frame, following the original navbar and left navigation. */
 .portal-header { background:#132a41; border-bottom:2px solid #ab915a; }
@@ -113,7 +114,7 @@
 .header-actions .user-name { text-align: right; line-height: 1.4; }
 .user-name strong, .user-name small { display: block; }
 .user-name small { color: #c1ceda; font-size: 12px; }
-.sidebar nav a[aria-current="page"] { background: #354f69; color: #fff; }
+.sidebar nav a[aria-current="page"] { background: #335370; color: #fff; font-weight: 600; }
 .sidebar nav a[aria-current="page"] .ui-icon { opacity: 1; }
 .sidebar .logout { margin-top:auto; }
 main { min-width: 0; }
@@ -143,7 +144,7 @@ main:focus { outline: none; }
 .password-control input { padding-right:66px !important; }
 .password-control button { position:absolute; right:4px; top:3px; min-height:40px; padding:0 10px; border:0; background:transparent; color:var(--ink); font:inherit; font-weight:600; font-size:13px; cursor:pointer; }
 .signin > .button,.signin > .notice { margin-top:20px; }
-.error-page { max-width:600px; margin:48px auto; }
+.error-page { max-width:560px; margin:48px auto; padding:28px 32px; background:var(--white); border:1px solid var(--line); border-radius:10px; }
 .error-page p { margin:14px 0 24px; color:var(--muted); }
 ::selection { background:#dbe7f1; color:#192e43; }
 @media (max-width:740px) {

@@ -30,7 +30,7 @@
       {% endif %}
       <div class="registration-actions"><span class="form-help">{% if kind=='holiday' %}Ngày lễ trùng ngày sẽ được cập nhật lý do.{% else %}Thông tin được lưu cho tài khoản của bạn.{% endif %}</span><button class="button primary" type="submit">{% if kind=='holiday' %}Lưu ngày lễ{% elif kind=='leave' %}Đăng ký nghỉ phép{% elif kind=='duty' %}Đăng ký công tác{% else %}Đăng ký ra ngoài{% endif %}</button></div>
     </form>
-    {% if kind=='outing' %}<div class="surface-heading"><p id="pass-help">Đăng ký giờ ra ngoài từ 8 đến 17 giờ trong hôm nay. Số giấy được lưu theo thông tin bạn nhập, chưa được đối chiếu với danh mục giấy ra vào cũ.</p></div>{% endif %}
+    {% if kind=='outing' %}<div class="surface-footnote"><p id="pass-help">Đăng ký giờ ra ngoài từ 8 đến 17 giờ trong hôm nay. Số giấy được lưu theo thông tin bạn nhập, chưa được đối chiếu với danh mục giấy ra vào cũ.</p></div>{% endif %}
   </section>
   {% elif kind=='holiday' %}<p class="legacy-help">Tài khoản được xem danh mục ngày lễ. Quản trị viên thực hiện thêm, sửa và xóa.</p>{% endif %}
 
