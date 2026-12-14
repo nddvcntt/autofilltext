@@ -229,7 +229,7 @@ def create_auth_router(settings: AuthSettings, lookup: Callable[[Principal], Opt
 
     @router.get("/login")
     def login(request: Request, prompt: str = "", next: str = "/"):
-        if next not in ("/", "/summary"):
+        if next not in ("/", "/today", "/summary"):
             raise HTTPException(400, "Invalid SSO destination")
         now = time.time()
         for old_state, flow in list(flows.items()):

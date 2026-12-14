@@ -17,12 +17,12 @@
 .portal-header { background: var(--white); border-bottom: 1px solid var(--line); }
 .header-inner { max-width: 1432px; margin: auto; padding: 0 clamp(16px,4vw,64px); min-height: 76px; display:flex; align-items:center; justify-content:space-between; gap:18px; }
 .brand-link { display:inline-flex; align-items:center; gap:13px; text-decoration:none; color:var(--ink); }
-.brand-mark { width:46px; height:46px; flex:none; object-fit:contain; padding:3px; background:#fff; border-radius:7px; }
+.brand-mark { width:36px; height:36px; flex:none; object-fit:contain; padding:2px; background:#fff; border-radius:7px; }
 .ui-icon { display:inline-block; flex:none; vertical-align:middle; width:22px; height:22px; }
 .primary .ui-icon { filter:brightness(0) invert(1); }
 .brand-link b,.brand-link small { display:block; }
-.brand-link b { font-size:19px; letter-spacing:-.025em; }
-.brand-link small { font-size:12px; letter-spacing:.015em; }
+.brand-link b { font-size:16px; letter-spacing:-.025em; }
+.brand-link small { font-size:11px; letter-spacing:.015em; }
 .header-actions { display:flex; gap:18px; align-items:center; }
 .sandbox-label { display:inline-flex; align-items:center; gap:8px; padding:6px 11px; border:1px solid var(--line); border-radius:6px; font-size:12px; color:var(--muted); }
 .sandbox-label img { width:16px;height:16px; }
@@ -93,7 +93,7 @@
 }
 /* Desktop application frame, following the original navbar and left navigation. */
 .portal-header { background:#132a41; border-bottom:2px solid #ab915a; }
-.header-inner { max-width:none; min-height:65px; }
+.header-inner { max-width:none; min-height:52px; padding:0 20px; }
 .brand-link,.user-name {color:#f7f9fc}
 .brand-link small {color:#c7d4df}
 .sandbox-label {color:#e0e9de;border-color:#60776d}
@@ -107,7 +107,7 @@
 .sidebar nav a[aria-current],.sidebar nav a:hover {color:#fff;background:#2b455e}
 .sidebar nav .ui-icon,.sidebar .logout .ui-icon {filter:invert(1)}
 .sidebar .logout button {background:transparent}
-.menu-group {margin:14px 10px 2px;color:#bbcad8;font-size:12px;font-weight:600}
+.menu-group {margin:10px 8px 2px;color:#bbcad8;font-size:12px;font-weight:600}
 
 /* Public entry and the identity shared by the operational screens. */
 .header-actions .user-name { text-align: right; line-height: 1.4; }

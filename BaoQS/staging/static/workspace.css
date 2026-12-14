@@ -15,10 +15,10 @@
   --ws-focus: #3881ae;
   color: var(--ws-ink);
   display: grid;
-  gap: 26px;
+  gap: 10px;
   min-width: 0;
   margin: 0 auto;
-  max-width: 1512px;
+  max-width: none;
 }
 
 :root[data-theme="dark"] .workspace,
@@ -43,13 +43,20 @@ body[data-theme="dark"] .workspace {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  padding: 2px 0 0;
+  gap: 12px;
+  padding: 0;
+}
+
+.workspace-heading > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
 }
 
 .workspace-heading h1 {
   color: var(--ws-ink);
-  font-size: clamp(1.7rem, 2.5vw, 2.25rem);
+  font-size: 1.3rem;
   line-height: 1.2;
   letter-spacing: -.025em;
   font-weight: 650;
@@ -58,8 +65,8 @@ body[data-theme="dark"] .workspace {
 
 .workspace-heading p {
   color: var(--ws-muted);
-  margin-top: 12px;
-  font-size: .9rem;
+  margin-top: 0;
+  font-size: .84rem;
 }
 
 .heading-divider {
@@ -69,8 +76,8 @@ body[data-theme="dark"] .workspace {
 }
 
 .workspace .button {
-  min-height: 44px;
-  padding: 10px 18px;
+  min-height: 36px;
+  padding: 6px 12px;
   border: 1px solid var(--ws-line);
   border-radius: 7px;
   background: var(--ws-surface);
@@ -97,8 +104,8 @@ body[data-theme="dark"] .workspace {
 
 .workspace input,
 .workspace select {
-  min-height: 44px;
-  padding: 10px 12px;
+  min-height: 36px;
+  padding: 6px 10px;
   border: 1px solid var(--ws-line);
   border-radius: 6px;
   color: var(--ws-ink);
@@ -127,8 +134,8 @@ body[data-theme="dark"] .workspace {
   align-items: center;
   gap: 7px;
   border-radius: 5px;
-  padding: 5px 9px;
-  font-size: .8rem;
+  padding: 2px 7px;
+  font-size: .76rem;
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
@@ -156,8 +163,8 @@ body[data-theme="dark"] .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 30px;
-  padding: 22px 26px;
+  gap: 18px;
+  padding: 12px 16px;
   border-radius: 10px;
   background: var(--ws-subtle);
 }
@@ -214,29 +221,30 @@ body[data-theme="dark"] .workspace {
   overflow: hidden;
   background: var(--ws-surface);
   border: 1px solid var(--ws-line);
-  border-radius: 11px;
+  border-radius: 8px;
 }
 
 .surface-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 22px;
-  padding: 22px 24px;
+  gap: 12px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--ws-line);
 }
 
 .surface-heading h2 {
-  font-size: 1rem;
+  font-size: .92rem;
   font-weight: 650;
   color: var(--ws-ink);
 }
 
 .surface-heading p {
   max-width: 72ch;
-  font-size: .8rem;
-  line-height: 1.6;
+  font-size: .78rem;
+  line-height: 1.35;
   color: var(--ws-muted);
-  margin-top: 6px;
+  margin-top: 2px;
 }
 
 .surface-meta {
@@ -262,10 +270,10 @@ body[data-theme="dark"] .workspace {
 }
 
 .workspace .workspace-table :is(td, th) {
-  padding: 14px 20px;
+  padding: 7px 10px;
   border-bottom: 1px solid var(--ws-line);
   vertical-align: middle;
-  line-height: 1.5;
+  line-height: 1.35;
 }
 
 .workspace .workspace-table th {
@@ -326,7 +334,7 @@ body[data-theme="dark"] .workspace {
 }
 
 .workspace-save {
-  padding: 20px 24px;
+  padding: 12px 16px;
   margin: 0;
   border-top: 1px solid var(--ws-line);
   background: var(--ws-subtle);
@@ -339,7 +347,7 @@ body[data-theme="dark"] .workspace {
 
 .workspace-empty {
   text-align: center;
-  padding: 35px 24px;
+  padding: 14px 16px;
   color: var(--ws-muted);
 }
 
@@ -358,10 +366,10 @@ body[data-theme="dark"] .workspace {
 .workspace-filters {
   display: grid;
   grid-template-columns: 150px minmax(150px, 1fr) minmax(180px, 1.3fr) minmax(150px, 1fr) auto;
-  gap: 15px;
+  gap: 10px;
   align-items: end;
   border-bottom: 1px solid var(--ws-line);
-  padding-bottom: 25px;
+  padding-bottom: 12px;
 }
 
 .workspace-filters label {
@@ -383,37 +391,45 @@ body[data-theme="dark"] .workspace {
 .workspace-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: 4px 0 7px;
+  background: var(--ws-surface);
+  border: 1px solid var(--ws-line);
+  border-radius: 8px;
+  padding: 8px 0;
 }
 
 .workspace-metric {
-  padding: 0 24px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 16px;
   border-left: 1px solid var(--ws-line);
 }
 
 .workspace-metric:first-child {
   border-left: 0;
-  padding-left: 0;
 }
 
 .workspace-metric > span {
-  display: block;
+  display: inline;
   color: var(--ws-muted);
   font-size: .8rem;
-  margin-bottom: 7px;
+  margin-bottom: 0;
+  white-space: nowrap;
 }
 
 .workspace-metric strong {
-  font-size: 1.95rem;
-  font-weight: 600;
-  line-height: 1.2;
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.15;
   letter-spacing: -.03em;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .workspace-metric strong small {
   color: var(--ws-muted);
-  font-size: 1rem;
+  font-size: .85rem;
   font-weight: 400;
   letter-spacing: 0;
 }
@@ -443,19 +459,19 @@ body[data-theme="dark"] .workspace {
 
 @media (max-width: 740px) {
   .workspace {
-    gap: 22px;
+    gap: 10px;
   }
   .workspace-heading {
     align-items: flex-start;
-    gap: 15px;
+    gap: 12px;
   }
   .workspace-heading h1 {
-    font-size: 1.65rem;
+    font-size: 1.25rem;
   }
   .workspace-heading p {
-    line-height: 1.7;
+    line-height: 1.4;
     font-size: .82rem;
-    margin-top: 8px;
+    margin-top: 2px;
   }
   .workspace-heading > .button {
     padding: 9px 12px;
@@ -494,20 +510,20 @@ body[data-theme="dark"] .workspace {
   }
   .surface-heading {
     align-items: flex-start;
-    padding: 19px 17px;
-    gap: 12px;
+    padding: 9px 12px;
+    gap: 10px;
   }
   .surface-heading h2 {
-    font-size: .95rem;
+    font-size: .92rem;
   }
   .surface-heading p {
-    font-size: .8rem;
+    font-size: .78rem;
   }
   .surface-meta {
     font-size: .8rem;
   }
   .workspace .workspace-table :is(td, th) {
-    padding: 12px 15px;
+    padding: 7px 8px;
   }
   .workspace .roster td:first-child {
     min-width: 140px;
@@ -535,21 +551,20 @@ body[data-theme="dark"] .workspace {
   }
   .workspace-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 24px;
-    padding: 0;
+    row-gap: 6px;
+    padding: 6px 0;
   }
   .workspace-metric {
-    padding: 0 16px;
+    padding: 4px 12px;
   }
   .workspace-metric:nth-child(3) {
-    padding-left: 0;
     border-left: 0;
   }
   .workspace-metric > span {
     font-size: .8rem;
   }
   .workspace-metric strong {
-    font-size: 1.7rem;
+    font-size: 1.2rem;
   }
 }
 

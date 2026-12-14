@@ -2,7 +2,7 @@
 {% block extra_css %}<link rel="stylesheet" href="/static/summary.css">{% endblock %}
 {% block content %}
 <div class="workspace summary-workspace">
-  <header class="workspace-heading"><div><h1>Quân số trong ngày</h1><p>Ngày {{ display_day }}</p></div></header>
+  <header class="workspace-heading"><div><h1>Quân số trong ngày</h1><p>Ngày {{ display_day }}</p></div>{% if actor.report_unit_ids %}<a class="button primary" href="/report">Báo quân số</a>{% endif %}</header>
   {% set day = days[0] %}
   <section class="workspace-metrics" aria-label="Tổng quân số đã báo hôm nay">
     <div class="workspace-metric"><span>Tổng quân số đã báo</span><strong>{{ day.totals.total }}</strong></div>
@@ -12,7 +12,7 @@
   </section>
   {% if actor.can_view_all %}
   <section class="workspace-surface" aria-labelledby="today-units-heading">
-    <header class="surface-heading"><div><h2 id="today-units-heading">Tình hình quân số từng đơn vị</h2><p>Số liệu tổng cộng các báo cáo đã gửi hôm nay. Đơn vị chưa báo hiển thị riêng.</p></div></header>
+    <header class="surface-heading"><div><h2 id="today-units-heading">Tình hình quân số từng đơn vị</h2></div><span class="surface-meta">{{ day.reported }} / {{ day.expected }} đơn vị đã báo</span></header>
     <div class="table-scroll" role="region" aria-label="Quân số từng đơn vị hôm nay" tabindex="0">
       <table class="workspace-table">
         <thead><tr><th scope="col">Đơn vị</th><th scope="col">Trạng thái</th><th scope="col" class="number">Tổng</th><th scope="col" class="number">Có mặt</th><th scope="col" class="number">Vắng</th><th scope="col" class="number">Nghỉ chờ</th><th scope="col" class="number">Thai sản</th><th scope="col" class="number">Phép</th><th scope="col" class="number">Ốm</th><th scope="col" class="number">Công tác</th><th scope="col" class="number">Đi học</th></tr></thead>
@@ -40,7 +40,7 @@
   </section>
   {% else %}
   <section class="workspace-surface" aria-labelledby="today-units-heading">
-    <header class="surface-heading"><div><h2 id="today-units-heading">Quân số trong ngày</h2><p>Số liệu từng phòng và người báo trong ngày. Phòng chưa báo hiển thị quân số biên chế.</p></div></header>
+    <header class="surface-heading"><div><h2 id="today-units-heading">Quân số trong ngày</h2></div><span class="surface-meta">{{ day.reported }} / {{ day.expected }} phòng đã báo</span></header>
     <table class="workspace-table institute-day-table">
       <caption>Quân số trong ngày {{ day.label }} — {{ day.groups[0].name }}</caption>
       <thead>

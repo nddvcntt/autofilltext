@@ -337,6 +337,14 @@ def test_group_only_parent_is_not_missing_and_old_reports_stay_counted(ui):
     assert len(result["unit_stats"]) == 3
 
 
+def test_signed_in_home_redirects_to_today(ui):
+    client, store, settings = ui
+    sign_in(client, settings)
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/today"
+
+
 def test_admin_root_has_holiday_home_without_attendance_privileges(ui):
     client, store, settings = ui
     sign_in(client, settings)

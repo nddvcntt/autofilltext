@@ -270,7 +270,7 @@ def create_app(store=None, settings=None, shared_settings=None, mail_client=None
         if not actor:
             target = "/login"
         elif actor.get("can_view_summary"):
-            target = "/summary"
+            target = "/today"
         elif actor.get("can_manage_holidays"):
             target = "/legacy/holiday"
         else:
