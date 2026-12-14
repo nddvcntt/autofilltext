@@ -187,3 +187,14 @@ Deploy staging lên .224 — bằng chứng:
 - Đối chiếu SHA-256: 7 tệp thay đổi (`store.py`, `app.py`, `templates/{report,today,summary}.html`, `static/{app.js,workspace.css}`) trong `baoqs-shared` khớp gói lưu trữ từ commit `359335f4`.
 - HTTPS công khai: `/healthz`, `/login`, `/static/app.js`, `/static/workspace.css` trả `200`.
 - Hạn chế: chưa bấm thao tác bảng JS trực tiếp trên trình duyệt thật sau deploy `359335f4`.
+
+14/12/2026 (bản vá 5) — Kiểm chứng bỏ dòng `(tổng)` và gộp quân số Viện KH-CN quân sự (commit `f9e413c2b951266c5cbd7a830b44ef7d78b2d68b`, image `baoqs-web:f9e413c2`):
+
+- Pytest cục bộ (`python -m pytest -q staging`): **96 passed, 13 skipped** (thêm `test_today_whole_institute_rolls_up_root_without_tong_suffix`).
+- Backtest PostgreSQL 16 trên server test (`staging/server_test.py` trong `baoqs-web:f9e413c2`): **38/38 PASS**.
+- Kiểm thử `TestClient` trong `baoqs-shared`:
+  - `superadmin` (uid=265) trên `/today`: không còn `(tổng)` hay `Tổng đã báo`, hàng đầu tiên `Viện Khoa học và Công nghệ quân sự` hiển thị `0 / 82 đã báo` với tổng quân số `963` (cộng từ toàn bộ các đầu mối), `Ban Giám đốc` chỉ xuất hiện 1 dòng trong bảng.
+  - `co_quan` (uid=1005) và `institute_room` (uid=230): `/today`, `/summary`, `/report` đều trả `200 OK`.
+- Đối chiếu SHA-256: 4 tệp thay đổi (`app.py`, `templates/today.html`, `templates/summary.html`, `static/workspace.css`) trong `baoqs-shared` khớp gói lưu trữ từ commit `f9e413c2`.
+- HTTPS công khai: `/healthz`, `/login`, `/static/workspace.css` trả `200`.
+- Hạn chế: kiểm chứng HTML bảng thực tế bằng `TestClient` trong container; chưa chụp ảnh lại từ trình duyệt sau khi deploy `f9e413c2`.

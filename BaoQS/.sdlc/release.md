@@ -93,3 +93,9 @@ Rollback: đặt lại `BAOQS_IMAGE=baoqs-web:ui-20261211-1054` trong `~/baoqs/d
 - Docker image: `baoqs-web:359335f4` (`sha256:8c1b3db1733fcb4e307bf9c1eaeb659fac62ae7ee11255e85357ff84268c727a`), container `baoqs-shared` đang `healthy`.
 - Sao lưu & Migration DB (`maillocal_db`): dump schema `baoqs` ra `/home/qldv/baoqs/releases/359335f4/baoqs-before-359335f4.dump` (19K); chạy trong một transaction: thêm cột `location`, `absent_from`, `absent_to`, ràng buộc `entries_absent_range_check` (`absent_to >= absent_from`) và index `entries_user_day(user_id, day DESC)`.
 - Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-359335f4 baoqs-shared && docker start baoqs-shared`. Migration DB là bổ sung cột/index mới (nullable / default `''`), không ảnh hưởng bản `9cd043da`.
+
+14/12/2026 (bản vá 5) — Bỏ dòng `(tổng)` trùng lặp, hiển thị thẳng quân số của từng đầu mối (mặc định quân số biên chế khi chưa báo) và gộp hàng `Viện Khoa học và Công nghệ quân sự` bằng tổng quân số tất cả các đầu mối cộng lại (`app.py`, `templates/today.html`, `templates/summary.html`, `static/workspace.css`).
+
+- Commit: `f9e413c2b951266c5cbd7a830b44ef7d78b2d68b` trên nhánh `codex/baoqs-test-20261214`.
+- Docker image: `baoqs-web:f9e413c2` (`sha256:aa1a1feaa6b92617dfc35f87ada0607f42407c2d197dbe8b064ca0a900989825`), container `baoqs-shared` đang `healthy` (không đổi schema DB).
+- Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-f9e413c2 baoqs-shared && docker start baoqs-shared`.
