@@ -439,3 +439,43 @@ def test_range_pages_keep_complete_period_and_scope(database):
         store.summary(reporter, **dict(params, unit_id=67))
     with pytest.raises(ValueError):
         store.summary(reporter, page=14, **params)
+
+
+def test_pre_reorganization_directory_does_not_fold_active_institutes(monkeypatch):
+    """Test-server directories keep 259/264 active under 255 without 390."""
+    units = {
+        255: dict(id=255, code='255', name='Viện', parent_id=None, is_active=True, sort_order=0),
+        67: dict(id=67, code='67', name='Tham mưu', parent_id=255, is_active=True, sort_order=20),
+        371: dict(id=371, code='371', name='Chỉ huy TM', parent_id=67, is_active=True, sort_order=21),
+        259: dict(id=259, code='259', name='Viện CNTT-ĐT', parent_id=255, is_active=True, sort_order=30),
+        380: dict(id=380, code='380', name='QL Trang bị viện CNTT-ĐT', parent_id=259, is_active=True, sort_order=5),
+        501: dict(id=501, code='501', name='Phòng A CNTT', parent_id=259, is_active=True, sort_order=31),
+        264: dict(id=264, code='264', name='Viện CNNĐ', parent_id=255, is_active=True, sort_order=35),
+        502: dict(id=502, code='502', name='Phòng B CNNĐ', parent_id=264, is_active=True, sort_order=36),
+    }
+
+    class FakeConn:
+        def execute(self, *args, **kwargs):
+            class Result:
+                def fetchall(self_inner):
+                    return list(units.values())
+            return Result()
+
+    assert store._active_legacy_map(units) == {}
+    assert store._specialized_institutes(units) == frozenset({259, 264})
+    assert not store._is_legacy_unit(259, units)
+    assert not store._is_legacy_unit(380, units)
+
+    parsed_units, mapping = store._directory(FakeConn())
+    assert mapping == {255: 255, 67: 67, 371: 67, 259: 259, 380: 259, 501: 259, 264: 264, 502: 264}
+    counts = {67: 10, 371: 2, 259: 3, 380: 1, 501: 5, 264: 0, 502: 4}
+    assert store._is_report_point(67, parsed_units, mapping, counts)
+    assert not store._is_report_point(371, parsed_units, mapping, counts)
+    assert store._is_report_point(259, parsed_units, mapping, counts)
+    assert store._is_report_point(380, parsed_units, mapping, counts)
+    assert store._is_report_point(501, parsed_units, mapping, counts)
+    assert not store._is_report_point(264, parsed_units, mapping, counts)
+    assert store._is_report_point(502, parsed_units, mapping, counts)
+    assert store._point_units(67, parsed_units, mapping) == [67, 371]
+    assert store._point_units(259, parsed_units, mapping) == [259]
+

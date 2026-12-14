@@ -23,18 +23,53 @@ LEGACY_MAP = {24: 382, 259: 380, 262: 386, 263: 384, 264: 390, 265: 388}
 SPECIALIZED_INSTITUTES = frozenset(LEGACY_MAP.values())
 
 
+def _active_legacy_map(units):
+    """Return legacy->modern pairs only when the legacy unit is inactive and
+    the modern replacement is an active top-level institute under ROOT_UNIT."""
+    if not units:
+        return {}
+    return {
+        old: new for old, new in LEGACY_MAP.items()
+        if old in units and not units[old].get('is_active', True)
+        and new in units and units[new].get('is_active', True)
+        and units[new].get('parent_id') == ROOT_UNIT
+    }
+
+
+def _specialized_institutes(units):
+    """Return active specialized institute top-level IDs for this directory.
+
+    Uses the modern ID when the legacy pair has folded (production), or the
+    active pre-reorganization top-level ID otherwise (e.g. test server).
+    """
+    if not units:
+        return SPECIALIZED_INSTITUTES
+    folded = _active_legacy_map(units)
+    result = set()
+    for old, new in LEGACY_MAP.items():
+        if old in folded:
+            result.add(new)
+        else:
+            if old in units and units[old].get('is_active', True) and units[old].get('parent_id') == ROOT_UNIT:
+                result.add(old)
+            if new in units and units[new].get('is_active', True) and units[new].get('parent_id') == ROOT_UNIT:
+                result.add(new)
+    return frozenset(result)
+
+
 def _is_legacy_unit(unit_id, units):
     """True for the pre-reorganization duplicate units and their descendants.
 
     Under the current establishment they no longer exist as report points:
     their members belong to the modern same-name institute.
     """
+    folded = _active_legacy_map(units)
     cursor, seen = unit_id, set()
     while cursor is not None:
         if cursor in seen:
             return False
         seen.add(cursor)
-        if cursor in LEGACY_MAP:
+        if cursor in folded:
             return True
         row = units.get(cursor) if units else None
         if row is None:
@@ -69,15 +104,16 @@ def _connect():
 def _directory(conn):
     rows = conn.execute('SELECT id,code,name,parent_id,is_active,sort_order FROM public.units').fetchall()
     units = {row['id']: row for row in rows}
+    folded = _active_legacy_map(units)
     mapping = {}
     for row in rows:
         cursor, seen = row['id'], set()
         while cursor is not None:
             if cursor in seen:
                 break
-            if cursor in LEGACY_MAP:
+            if cursor in folded:
                 # Deactivated legacy duplicate: fold into the modern same-name institute.
-                mapping[row['id']] = LEGACY_MAP[cursor]
+                mapping[row['id']] = folded[cursor]
                 break
             if cursor not in units or not units[cursor]['is_active']:
                 break
@@ -123,10 +159,11 @@ def _direct_counts(conn):
 def _point_units(unit_id, units, mapping):
     """Units whose members are covered by this report point's roster."""
     top = mapping.get(unit_id)
-    if top == unit_id and unit_id != ROOT_UNIT and unit_id not in SPECIALIZED_INSTITUTES:
+    institutes = _specialized_institutes(units)
+    if top == unit_id and unit_id != ROOT_UNIT and unit_id not in institutes:
         # A non-institute top unit (co quan): one report covers the whole subtree.
         return [i for i in mapping if mapping[i] == unit_id]
-    if top == unit_id and unit_id in SPECIALIZED_INSTITUTES:
+    if top == unit_id and unit_id in institutes:
         # The modern institute covers its direct members plus the members of the
         # pre-reorganization duplicate units (current establishment).
         return [unit_id] + [i for i in mapping if mapping[i] == unit_id and _is_legacy_unit(i, units)]
@@ -152,7 +189,8 @@ def _is_report_point(unit_id, units, mapping, counts):
     top = mapping.get(unit_id)
     if top is None:
         return counts.get(unit_id, 0) > 0
-    if top in SPECIALIZED_INSTITUTES:
+    institutes = _specialized_institutes(units)
+    if top in institutes:
         if _is_legacy_unit(unit_id, units):
             return False
         if top == unit_id:
@@ -432,15 +470,16 @@ def summary(actor, day=None, period='day', unit_id=None, user_id=None, month=Non
         if not current['can_view_summary']:
             raise PermissionError('Không có quyền xem tổng hợp toàn Viện.')
         units, mapping = _directory(conn)
+        folded = _active_legacy_map(units)
         allowed = _scope(current, units, mapping)
         if unit_id is not None and unit_id not in allowed:
             raise PermissionError('Đơn vị nằm ngoài phạm vi được xem.')
         if unit_id is None:
             selected = allowed
-        elif unit_id in LEGACY_MAP:
+        elif unit_id in folded:
             # The pre-reorganization duplicate unit no longer exists in the current
             # establishment; its people belong to the modern same-name institute.
-            selected = [u for u in allowed if mapping[u] == LEGACY_MAP[unit_id]]
+            selected = [u for u in allowed if mapping[u] == folded[unit_id]]
         elif mapping[unit_id] == unit_id:
             # An institute-level unit pulls in its whole family (including legacy duplicates).
             selected = [u for u in allowed if mapping[u] == unit_id]
