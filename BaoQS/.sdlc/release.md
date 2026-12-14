@@ -74,3 +74,9 @@ Rollback: đặt lại `BAOQS_IMAGE=baoqs-web:ui-20261211-1054` trong `~/baoqs/d
 - Migration DB trên `maillocal_db` (một transaction, trước khi đổi container): sao lưu schema `baoqs` ra `~/baoqs/releases/f170d303/baoqs-before-f170d303.dump` (19K); cập nhật `entries_status_check` thành `CHECK (status IN ('present','waiting','maternity','leave','sick','duty','study','unexplained'))`.
 - Container chạy `baoqs-shared` trên mạng `maillocal_maillocal_net`, cổng `127.0.0.1:1494:8100`, `--env-file /home/qldv/baoqs/shared.env`, read-only, tmpfs `/tmp`, `cap_drop ALL`, `no-new-privileges`, `healthy`.
 - Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-f170d303 baoqs-shared && docker start baoqs-shared`, kiểm tra `/healthz` và `/login`. Constraint `entries_status_check` là tập mở rộng nên tương thích ngược hoàn toàn với bản `baoqs-web:0fe31700` (bảng `baoqs.entries` trước triển khai có 0 dòng).
+
+14/12/2026 (bản vá 2) — Sửa lỗi `KeyError: 390` (HTTP 503 trên `/summary`) do danh bạ server test vẫn dùng cây đơn vị trước tái tổ chức (các mã viện `24, 259, 262, 263, 264, 265` đang active dưới `255`, không có `388/390`).
+
+- Commit sửa lỗi: `5a0755d305137898e41e44ff265ede152ee108cf` trên nhánh `codex/baoqs-test-20261214` (`staging/store.py` bổ sung `_active_legacy_map` và `_specialized_institutes` chỉ gộp mã cũ khi đơn vị cũ đã khóa và đơn vị mới active dưới gốc `255`; thêm test hồi quy trong `staging/test_store.py`).
+- Docker image: `baoqs-web:5a0755d3` (`sha256:c35897079a026167ee973e596a234cf5b42e28e41303c75d76128db6464c8eae`), container `baoqs-shared` đang `healthy` (cùng cấu hình `shared.env`, không đổi schema DB).
+- Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-5a0755d3 baoqs-shared && docker start baoqs-shared`.

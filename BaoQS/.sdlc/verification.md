@@ -158,3 +158,13 @@ Deploy staging lên .224 — bằng chứng:
   - `GET https://qs.vcntt.tech/summary` → `303 /auth/login?next=/summary`; `/today` và `/report` → `303 /login`
   - Tài nguyên tĩnh `/static/{summary.css,workspace.css,app.css}` → `200`
 - Hạn chế: chưa đăng nhập SSO end-to-end qua trình duyệt bằng tài khoản Elego thật trong lần triển khai này.
+
+14/12/2026 (bản vá 2) — Kiểm chứng sửa lỗi `KeyError: 390` (commit `5a0755d305137898e41e44ff265ede152ee108cf`, image `baoqs-web:5a0755d3`):
+
+- Pytest cục bộ (`python -m pytest -q staging`): **93 passed, 12 skipped** (thêm `test_pre_reorganization_directory_does_not_fold_active_institutes`).
+- Backtest PostgreSQL 16 trên server test (`staging/server_test.py` trong `baoqs-web:5a0755d3`): **34/34 PASS**.
+- Kiểm tra danh bạ thật chỉ đọc trên `maillocal_db` (`store._directory`/`_is_report_point`): **82 đầu mối báo cáo** (`14` đơn vị cấp trên + `68` phòng/ban trực thuộc viện), **92 đơn vị ánh xạ**, không còn lỗi `KeyError`.
+- Kiểm thử `TestClient` (tạo cookie phiên `baoqs_shared_session` trong container `baoqs-shared` đang chạy) cho cả 3 nhóm vai trò (`superadmin` uid=265, `co_quan` uid=1005, `institute_room` uid=230): `/summary`, `/today`, `/report` đều trả `200 OK`, không còn thông báo `"Dịch vụ tạm thời chưa sẵn sàng"` hay `"Mã đơn vị"`, `/summary` hiển thị `"Tổng hợp quân số toàn viện"`, `"Nghỉ chờ"`, `"Thai sản"`, `"Đi học"`.
+- SHA-256 của `/srv/staging/store.py` trong `baoqs-shared` (`36e69262ad5796c1548699c580334ef89db68e3e5c588187d419b9da0a293cac`) khớp gói lưu trữ từ commit `5a0755d3`.
+- HTTPS công khai: `/healthz` (`200`, `sso_ready=true`), `/login` (`200`), `/api/auth/sso/login` (`307` tới Elego), `/summary` (`303 /auth/login?next=/summary`), `/today` và `/report` (`303 /login`).
+- Hạn chế: kiểm chứng sau đăng nhập dùng session cookie tạo bằng `SharedLoginSettings` trong container vì chưa bấm đăng nhập mật khẩu/SSO trực tiếp trên trình duyệt người dùng.
