@@ -67,3 +67,10 @@ Rollback: đặt lại `BAOQS_IMAGE=baoqs-web:reasons-20261211-0805` trong `~/ba
 Backup: `~/baoqs/deploy/.env.bak-20261211-study` (giá trị cũ `BAOQS_IMAGE=baoqs-web:ui-20261211-1054`), `~/baoqs/buildctx/.bak-study/` (5 tệp cũ: `app.py`, `store.py`, `templates_today.html`, `templates_summary.html`, `templates_report.html`).
 
 Rollback: đặt lại `BAOQS_IMAGE=baoqs-web:ui-20261211-1054` trong `~/baoqs/deploy/.env` (hoặc khôi phục `.env.bak-20261211-study`) rồi `docker compose up -d` tại `~/baoqs/deploy`. Không đổi schema, không cần thu hồi gì.
+
+14/12/2026 — Đồng bộ toàn bộ các tính năng cập nhật (01–11/12/2026), push lên Git nhánh `codex/baoqs-test-20261214` (commit `f170d3039c554ef7d1f2d46a5e6291ac12b7f330`, tag image `baoqs-web:f170d303`, ID `sha256:591b0799744c708e60cff1fbf575f9921fc152397b50daff7185060ce5c1c833`) và triển khai lên server test (`https://qs.vcntt.tech`).
+
+- Nội dung phát hành: phân quyền viện/ban & gộp đơn vị legacy (`LEGACY_MAP`), form quân số trong ngày, sửa lệch giờ OIDC (`leeway=120`), bộ lý do nghỉ mới (`waiting`/`maternity` + khôi phục `study`), bỏ nhãn "Mã đơn vị" & thu hẹp cột đơn vị, quy tắc đầu mối báo cáo (`SPECIALIZED_INSTITUTES`), bổ sung `staging/conftest.py` và sửa fixture `staging/server_test.py`.
+- Migration DB trên `maillocal_db` (một transaction, trước khi đổi container): sao lưu schema `baoqs` ra `~/baoqs/releases/f170d303/baoqs-before-f170d303.dump` (19K); cập nhật `entries_status_check` thành `CHECK (status IN ('present','waiting','maternity','leave','sick','duty','study','unexplained'))`.
+- Container chạy `baoqs-shared` trên mạng `maillocal_maillocal_net`, cổng `127.0.0.1:1494:8100`, `--env-file /home/qldv/baoqs/shared.env`, read-only, tmpfs `/tmp`, `cap_drop ALL`, `no-new-privileges`, `healthy`.
+- Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-f170d303 baoqs-shared && docker start baoqs-shared`, kiểm tra `/healthz` và `/login`. Constraint `entries_status_check` là tập mở rộng nên tương thích ngược hoàn toàn với bản `baoqs-web:0fe31700` (bảng `baoqs.entries` trước triển khai có 0 dòng).

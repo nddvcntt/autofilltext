@@ -144,3 +144,17 @@ Deploy staging lên .224 — bằng chứng:
 - Image `baoqs-web:study-reports-20261211-1329` build offline từ `~/baoqs/buildctx` (Dockerfile.baoqs, base `maillocal-app:0.1.0`). SHA-256 trong image (HASH MATCH với mã nguồn): `app.py` `94e2b31f91977c5697ca18fbb6127d1e129399cad249252b699fd0a7908089a2`, `store.py` `1ebb67fda585443c94122e933072d4305548cd327600d20d83a4828abebf3149`, `templates/today.html` `307e9415913db2a7d909bcbe1bc81b6146f8c4dfe910148961fef462696056c0`, `templates/summary.html` `d90255fb1478892796ea23022d4f67db8dca4f77044e26bdf45dff6cfbb9b4f9`, `templates/report.html` `7ecb28fa08b9fa81373a473fc050acef0e7cb508776f246175e6325205ff71ac`.
 - `deploy-web-1` recreate trên image mới, healthy (lần thử 3); /healthz ok; /login trả 200.
 - Grep trong image: "Đi học" có mặt (today ×3, summary ×4, report ×1); "đơn vị trực tiếp" và "Mã đơn vị" không còn.
+
+14/12/2026 — Kiểm chứng đẩy Git (`codex/baoqs-test-20261214`, commit `f170d3039c554ef7d1f2d46a5e6291ac12b7f330`) và triển khai trên server test (`https://qs.vcntt.tech`, image `baoqs-web:f170d303`):
+
+- Kiểm thử cục bộ: `python -m pytest -q staging` đạt **92 passed, 12 skipped** (12 ca PostgreSQL bỏ qua do thiếu `BAOQS_TEST_DATABASE_URL` cục bộ).
+- Kiểm thử tích hợp PostgreSQL 16 trên server test (`staging/server_test.py` chạy trong `baoqs-web:f170d303` gắn `--network container:<pg16>`): **34/34 PASS** (`RESULT: PASS — mọi ca kiểm tra đạt`), xác nhận lưu/sửa báo cáo `waiting`/`maternity`/`study`, từ chối `unexplained`, giữ dữ liệu lịch sử trung thực và hiển thị UI mới.
+- Kiểm tra danh bạ thật chỉ đọc trên `maillocal_db` (`store._directory`/`_is_report_point`): **92 đơn vị ánh xạ, 10 đầu mối báo cáo** (9 đầu mối trực thuộc 255 + 1 phòng/ban).
+- Đối chiếu SHA-256 của 6 tệp chính (`app.py`, `auth.py`, `store.py`, `templates/report.html`, `templates/summary.html`, `templates/today.html`) trong container `baoqs-shared` đang chạy khớp 100% với gói lưu trữ từ commit `f170d303` (nội dung khớp blob Git).
+- Kiểm tra HTTPS công khai sau triển khai:
+  - `GET https://qs.vcntt.tech/healthz` → `200`, `{"status":"ok","sso_ready":true}`
+  - `GET https://qs.vcntt.tech/login` → `200` (chứa form đăng nhập)
+  - `GET https://qs.vcntt.tech/api/auth/sso/login` và `/auth/login?next=/summary` → `307` chuyển tới `https://sso.elego.vn/connect/authorize` với `redirect_uri=https%3A%2F%2Fqs.vcntt.tech%2Fapi%2Fauth%2Fsso%2Fcallback`
+  - `GET https://qs.vcntt.tech/summary` → `303 /auth/login?next=/summary`; `/today` và `/report` → `303 /login`
+  - Tài nguyên tĩnh `/static/{summary.css,workspace.css,app.css}` → `200`
+- Hạn chế: chưa đăng nhập SSO end-to-end qua trình duyệt bằng tài khoản Elego thật trong lần triển khai này.
