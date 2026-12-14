@@ -99,3 +99,9 @@ Rollback: đặt lại `BAOQS_IMAGE=baoqs-web:ui-20261211-1054` trong `~/baoqs/d
 - Commit: `f9e413c2b951266c5cbd7a830b44ef7d78b2d68b` trên nhánh `codex/baoqs-test-20261214`.
 - Docker image: `baoqs-web:f9e413c2` (`sha256:aa1a1feaa6b92617dfc35f87ada0607f42407c2d197dbe8b064ca0a900989825`), container `baoqs-shared` đang `healthy` (không đổi schema DB).
 - Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-f9e413c2 baoqs-shared && docker start baoqs-shared`.
+
+14/12/2026 (bản vá 6) — Thu hẹp cột Đơn vị (`~205px`), đổi thứ tự cột lý do (`Công tác | Đi học | Phép | Ốm | Nghỉ chờ | Thai sản`) và tự động hiển thị người vắng dài ngày (`absent_from <= day <= absent_to`) lên số liệu & chi tiết của `/today` và `/summary` ngay cả khi đơn vị chưa nộp báo cáo ngày đó.
+
+- Commit: `2b948a98f9bff0d4b35239c635d7c829b12349a6` trên nhánh `codex/baoqs-test-20261214`.
+- Docker image: `baoqs-web:2b948a98` (`sha256:8d0d8cc0e82c1f2756e8892b411b8724de47b68794a2b7e5078b7e6a42bacf91`), container `baoqs-shared` đang `healthy` (không đổi schema DB).
+- Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-2b948a98 baoqs-shared && docker start baoqs-shared`.

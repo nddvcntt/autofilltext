@@ -198,3 +198,12 @@ Deploy staging lên .224 — bằng chứng:
 - Đối chiếu SHA-256: 4 tệp thay đổi (`app.py`, `templates/today.html`, `templates/summary.html`, `static/workspace.css`) trong `baoqs-shared` khớp gói lưu trữ từ commit `f9e413c2`.
 - HTTPS công khai: `/healthz`, `/login`, `/static/workspace.css` trả `200`.
 - Hạn chế: kiểm chứng HTML bảng thực tế bằng `TestClient` trong container; chưa chụp ảnh lại từ trình duyệt sau khi deploy `f9e413c2`.
+
+14/12/2026 (bản vá 6) — Kiểm chứng thu hẹp cột Đơn vị, đổi thứ tự cột lý do và hiển thị vắng dài ngày trên `/today` & `/summary` (commit `2b948a98f9bff0d4b35239c635d7c829b12349a6`, image `baoqs-web:2b948a98`):
+
+- Pytest cục bộ (`python -m pytest -q staging`): **97 passed, 13 skipped** (thêm `test_reason_column_order_and_carried_absences_on_today`, mở rộng `test_absence_location_date_range_and_multiday_carryover` kiểm tra `daily_overview` và `summary` khi đơn vị chưa báo).
+- Backtest PostgreSQL 16 trên server test (`staging/server_test.py` trong `baoqs-web:2b948a98`): **40/40 PASS** (kiểm tra thật trên PostgreSQL: `daily_overview` tự động hiển thị vắng dài ngày ở đơn vị chưa báo, sau khi sửa về `present` thì biến mất; thứ tự cột `Công tác < Đi học < Nghỉ chờ < Thai sản`).
+- Kiểm thử `TestClient` trong `baoqs-shared` cho 3 vai trò (`uid=265`, `uid=1005`, `uid=230`): `/today`, `/summary`, `/report` đều `200 OK`; đúng thứ tự cột `Công tác | Đi học | Phép | Ốm | Nghỉ chờ | Thai sản` trên `/today` và `/summary`.
+- Đối chiếu SHA-256: 7 tệp thay đổi (`store.py`, `app.py`, `templates/{today,summary,report}.html`, `static/{workspace,summary}.css`) khớp 100%.
+- HTTPS công khai: `/healthz`, `/login`, `/static/summary.css`, `/static/workspace.css` trả `200`.
+- Hạn chế: kiểm chứng HTML/CSS trên `/today` và `/summary` bằng `TestClient` trong container; chưa chụp ảnh lại từ trình duyệt sau deploy `2b948a98`.
