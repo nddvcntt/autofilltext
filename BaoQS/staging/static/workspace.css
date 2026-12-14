@@ -323,6 +323,22 @@ body[data-theme="dark"] .workspace {
   border-top: 1px solid var(--ws-line);
 }
 
+.workspace .workspace-table .branch-row {
+  background: #f5f8fb;
+}
+
+.workspace .workspace-table .branch-row th {
+  color: var(--ws-ink);
+  font-weight: 600;
+  background: transparent;
+  text-align: left;
+  white-space: normal;
+}
+
+.workspace .workspace-table .sub-unit-row .unit-cell {
+  padding-left: 24px;
+}
+
 .workspace .roster td:last-child {
   width: 38%;
 }

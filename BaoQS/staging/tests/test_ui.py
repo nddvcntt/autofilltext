@@ -586,3 +586,38 @@ def test_report_form_has_location_and_date_range_and_validation(ui, monkeypatch)
         "absent_to": today,
     }]]
 
+
+def test_today_whole_institute_rolls_up_root_without_tong_suffix(ui, monkeypatch):
+    client, store, settings = ui
+    sign_in(client, settings)
+    day = local_today()
+    units = [
+        dict(id=255, name="Viện Khoa học và Công nghệ quân sự", parent_id=None, branch_id=255, requires_report=True, roster_size=5),
+        dict(id=67, name="Phòng Tham mưu", parent_id=255, branch_id=67, requires_report=True, roster_size=2),
+        dict(id=430, name="Phòng A trực thuộc Viện CNTT", parent_id=259, branch_id=259, requires_report=True, roster_size=3),
+        dict(id=432, name="Phòng B trực thuộc Viện CNTT", parent_id=259, branch_id=259, requires_report=True, roster_size=4),
+    ]
+    groups = [
+        dict(id=255, name="Viện Khoa học và Công nghệ quân sự", unit_ids=[255]),
+        dict(id=67, name="Phòng Tham mưu", unit_ids=[67]),
+        dict(id=259, name="Viện Công nghệ thông tin", unit_ids=[430, 432]),
+    ]
+    reports = [dict(unit_id=432, day=day, unit_name="Phòng B trực thuộc Viện CNTT",
+                    reporter_name="Trần Văn Báo", total=4, present=3, absent=1,
+                    waiting=0, maternity=0, leave=0, sick=1, duty=0, study=0)]
+    monkeypatch.setattr(store, "daily_overview", lambda actor: dict(
+        start=day, end=day, units=units, groups=groups, reports=reports, unreported=[], absences=[],
+    ))
+    response = client.get("/today")
+    assert response.status_code == 200
+    assert "(tổng)" not in response.text
+    assert "Tổng đã báo" not in response.text
+    # Root appears once in header + once as the top total-row, summing all branches (5+2+3+4 = 14).
+    assert '<tr class="total-row"><th scope="row">Viện Khoa học và Công nghệ quân sự</th><td>1 / 4 đã báo</td><td class="number">14</td>' in response.text
+    # Single-report co quan appears once without a duplicate summary row, showing roster_size=2.
+    assert response.text.count("Phòng Tham mưu") == 1
+    assert '<th scope="row" class="unit-cell">Phòng Tham mưu</th><td><span class="workspace-status is-pending">Chưa báo</span></td><td class="number">2</td>' in response.text
+    # Multi-room institute shows its combined headcount (3+4 = 7) on its branch row.
+    assert '<tr class="branch-row"><th scope="row" class="unit-cell">Viện Công nghệ thông tin</th><td>1 / 2 đã báo</td><td class="number">7</td>' in response.text
+
+

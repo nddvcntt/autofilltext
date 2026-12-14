@@ -106,10 +106,12 @@ def summary_context(data, person=""):
             identifiers = {str(identifier) for identifier in branch["unit_ids"]}
             members = [row for row in rows if str(row["unit_id"]) in identifiers]
             grouped.append(dict(id=branch["id"], name=branch["name"], rows=members,
+                                headcount=sum(row["total"] if row["reported"] else row.get("roster_size", 0) for row in members),
                                 totals={key: sum(row.get(key, 0) for row in members) for key in COUNTS},
                                 reported=sum(row["reported"] for row in members),
                                 expected=len(members) if cursor <= local_today() else 0))
         days.append({"label": cursor.strftime("%d/%m/%Y"), "rows": rows, "groups": grouped,
+                     "headcount": sum(row["total"] if row["reported"] else row.get("roster_size", 0) for row in rows),
                      "totals": {key: sum(row.get(key, 0) for row in rows) for key in COUNTS},
                      "reported": sum(row["reported"] for row in rows),
                      "expected": len(rows) if cursor <= local_today() else 0})

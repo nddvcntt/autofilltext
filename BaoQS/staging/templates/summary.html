@@ -106,10 +106,19 @@
             <caption>Tổng hợp đầu mối ngày {{ day.label }}</caption>
             <thead><tr><th scope="col">Đầu mối</th><th scope="col">Đã báo / cần báo</th><th scope="col" class="number">Tổng</th><th scope="col" class="number">Có mặt</th><th scope="col" class="number">Vắng</th><th scope="col" class="number">Nghỉ chờ</th><th scope="col" class="number">Thai sản</th><th scope="col" class="number">Phép</th><th scope="col" class="number">Ốm</th><th scope="col" class="number">Công tác</th><th scope="col" class="number">Đi học</th></tr></thead>
             <tbody>
-              {% for group in day.groups %}
-              <tr><th scope="row" class="group-name">{{ group.name }}</th><td>{% if group.expected %}{{ group.reported }} / {{ group.expected }}{% elif group.rows and group.rows[0].future %}Chưa đến ngày báo{% else %}Không phát sinh{% endif %}</td>{% for key in ['total','present','absent','waiting','maternity','leave','sick','duty','study'] %}<td class="number">{{ group.totals[key] }}</td>{% endfor %}</tr>
+              {% if actor.can_view_all and not unit_id %}
+              {% set root_groups = day.groups|selectattr('id', 'equalto', 255)|list %}
+              {% set root_name = root_groups[0].name if root_groups else 'Viện Khoa học và Công nghệ quân sự' %}
+              <tr class="total-row"><th scope="row" class="group-name">{{ root_name }}</th><td>{{ day.reported }} / {{ day.expected }}</td><td class="number">{{ day.headcount }}</td>{% for key in ['present','absent','waiting','maternity','leave','sick','duty','study'] %}<td class="number">{{ day.totals[key] }}</td>{% endfor %}</tr>
+              {% for group in day.groups if group.id != 255 %}
+              <tr><th scope="row" class="group-name">{{ group.name }}</th><td>{% if group.expected %}{{ group.reported }} / {{ group.expected }}{% elif group.rows and group.rows[0].future %}Chưa đến ngày báo{% else %}Không phát sinh{% endif %}</td><td class="number">{{ group.headcount }}</td>{% for key in ['present','absent','waiting','maternity','leave','sick','duty','study'] %}<td class="number">{{ group.totals[key] }}</td>{% endfor %}</tr>
               {% endfor %}
-              <tr class="total-row"><th scope="row">Tổng trong phạm vi đã chọn</th><td>{{ day.reported }} / {{ day.expected }}</td>{% for key in ['total','present','absent','waiting','maternity','leave','sick','duty','study'] %}<td class="number">{{ day.totals[key] }}</td>{% endfor %}</tr>
+              {% else %}
+              {% for group in day.groups %}
+              <tr><th scope="row" class="group-name">{{ group.name }}</th><td>{% if group.expected %}{{ group.reported }} / {{ group.expected }}{% elif group.rows and group.rows[0].future %}Chưa đến ngày báo{% else %}Không phát sinh{% endif %}</td><td class="number">{{ group.headcount }}</td>{% for key in ['present','absent','waiting','maternity','leave','sick','duty','study'] %}<td class="number">{{ group.totals[key] }}</td>{% endfor %}</tr>
+              {% endfor %}
+              <tr class="total-row"><th scope="row">Tổng trong phạm vi đã chọn</th><td>{{ day.reported }} / {{ day.expected }}</td><td class="number">{{ day.headcount }}</td>{% for key in ['present','absent','waiting','maternity','leave','sick','duty','study'] %}<td class="number">{{ day.totals[key] }}</td>{% endfor %}</tr>
+              {% endif %}
             </tbody>
           </table>
         </div>
@@ -146,7 +155,7 @@
         <thead><tr><th scope="col">Đơn vị</th><th scope="col" class="number">Cán bộ ốm</th><th scope="col" class="number">Ngày-người ốm</th><th scope="col" class="number">Cán bộ nghỉ phép</th><th scope="col" class="number">Ngày-người nghỉ phép</th></tr></thead>
         <tbody>
           {% for row in branch_stats %}
-          <tr class="total-row"><th scope="row">{{ row.name }} (tổng trong phạm vi)</th><td class="number">{{ row.sick_people }}</td><td class="number">{{ row.sick_days }}</td><td class="number">{{ row.leave_people }}</td><td class="number">{{ row.leave_days }}</td></tr>
+          <tr class="total-row"><th scope="row">{{ row.name }}</th><td class="number">{{ row.sick_people }}</td><td class="number">{{ row.sick_days }}</td><td class="number">{{ row.leave_people }}</td><td class="number">{{ row.leave_days }}</td></tr>
           {% endfor %}
           {% for row in unit_stats %}
           <tr><td class="unit-cell">{{ row.name }}</td><td class="number">{{ row.sick_people }}</td><td class="number">{{ row.sick_days }}</td><td class="number">{{ row.leave_people }}</td><td class="number">{{ row.leave_days }}</td></tr>

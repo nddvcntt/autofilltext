@@ -5,7 +5,7 @@
   <header class="workspace-heading"><div><h1>Quân số trong ngày</h1><p>Ngày {{ display_day }}</p></div>{% if actor.report_unit_ids %}<a class="button primary" href="/report">Báo quân số</a>{% endif %}</header>
   {% set day = days[0] %}
   <section class="workspace-metrics" aria-label="Tổng quân số đã báo hôm nay">
-    <div class="workspace-metric"><span>Tổng quân số đã báo</span><strong>{{ day.totals.total }}</strong></div>
+    <div class="workspace-metric"><span>Tổng quân số đã báo</span><strong>{{ day.totals.total }} <small>/ {{ day.headcount }}</small></strong></div>
     <div class="workspace-metric"><span>Có mặt</span><strong>{{ day.totals.present }}</strong></div>
     <div class="workspace-metric"><span>Vắng mặt</span><strong>{{ day.totals.absent }}</strong></div>
     <div class="workspace-metric"><span>Đơn vị đã báo</span><strong>{{ day.reported }} <small>/ {{ day.expected }}</small></strong></div>
@@ -17,13 +17,20 @@
       <table class="workspace-table">
         <thead><tr><th scope="col">Đơn vị</th><th scope="col">Trạng thái</th><th scope="col" class="number">Tổng</th><th scope="col" class="number">Có mặt</th><th scope="col" class="number">Vắng</th><th scope="col" class="number">Nghỉ chờ</th><th scope="col" class="number">Thai sản</th><th scope="col" class="number">Phép</th><th scope="col" class="number">Ốm</th><th scope="col" class="number">Công tác</th><th scope="col" class="number">Đi học</th></tr></thead>
         <tbody>
-          {% for group in day.groups %}
-          <tr class="total-row"><th scope="row">{{ group.name }} (tổng)</th><td>{{ group.reported }} / {{ group.expected }} đã báo</td>{% for key in ['total','present','absent','waiting','maternity','leave','sick','duty','study'] %}<td class="number">{{ group.totals[key] }}</td>{% endfor %}</tr>
+          {% set root_groups = day.groups|selectattr('id', 'equalto', 255)|list %}
+          {% set root_name = root_groups[0].name if root_groups else 'Viện Khoa học và Công nghệ quân sự' %}
+          <tr class="total-row"><th scope="row">{{ root_name }}</th><td>{{ day.reported }} / {{ day.expected }} đã báo</td><td class="number">{{ day.headcount }}</td>{% for key in ['present','absent','waiting','maternity','leave','sick','duty','study'] %}<td class="number">{{ day.totals[key] }}</td>{% endfor %}</tr>
+          {% for group in day.groups if group.id != 255 %}
+          {% if group.rows|length == 1 and group.rows[0].unit_id == group.id %}
+          {% set row = group.rows[0] %}
+          <tr class="branch-row"><th scope="row" class="unit-cell">{{ row.unit_name }}</th><td><span class="workspace-status {% if row.reported %}is-complete{% else %}is-pending{% endif %}">{% if row.reported %}Đã báo{% else %}Chưa báo{% endif %}</span></td><td class="number">{{ row.total if row.reported else row.roster_size }}</td>{% for key in ['present','absent','waiting','maternity','leave','sick','duty','study'] %}<td class="number">{{ row[key] if row.reported else '—' }}</td>{% endfor %}</tr>
+          {% else %}
+          <tr class="branch-row"><th scope="row" class="unit-cell">{{ group.name }}</th><td>{{ group.reported }} / {{ group.expected }} đã báo</td><td class="number">{{ group.headcount }}</td>{% for key in ['present','absent','waiting','maternity','leave','sick','duty','study'] %}<td class="number">{{ group.totals[key] }}</td>{% endfor %}</tr>
           {% for row in group.rows %}
-          <tr><td class="unit-cell">{{ row.unit_name }}</td><td><span class="workspace-status {% if row.reported %}is-complete{% else %}is-pending{% endif %}">{% if row.reported %}Đã báo{% else %}Chưa báo{% endif %}</span></td>{% for key in ['total','present','absent','waiting','maternity','leave','sick','duty','study'] %}<td class="number">{{ row[key] if row.reported else '—' }}</td>{% endfor %}</tr>
+          <tr class="sub-unit-row"><td class="unit-cell">{{ row.unit_name }}</td><td><span class="workspace-status {% if row.reported %}is-complete{% else %}is-pending{% endif %}">{% if row.reported %}Đã báo{% else %}Chưa báo{% endif %}</span></td><td class="number">{{ row.total if row.reported else row.roster_size }}</td>{% for key in ['present','absent','waiting','maternity','leave','sick','duty','study'] %}<td class="number">{{ row[key] if row.reported else '—' }}</td>{% endfor %}</tr>
           {% endfor %}
+          {% endif %}
           {% endfor %}
-          <tr class="total-row"><th scope="row">Tổng đã báo</th><td>{{ day.reported }} / {{ day.expected }}</td>{% for key in ['total','present','absent','waiting','maternity','leave','sick','duty','study'] %}<td class="number">{{ day.totals[key] }}</td>{% endfor %}</tr>
         </tbody>
       </table>
     </div>
