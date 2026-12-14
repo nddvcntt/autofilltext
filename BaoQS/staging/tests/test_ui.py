@@ -17,6 +17,7 @@ class FixtureStore:
         self.actor = dict(id=1, username="fixture_planner", full_name="Cán bộ mẫu <script>",
                           unit_id=67, branch_id=67, can_view_all=True, can_view_summary=True, can_manage_holidays=False, report_unit_ids=[67, 368])
         self.saved = []
+        self.report_rows = []
         self.conflict = False
 
     def bind_identity(self, *args):
@@ -33,13 +34,13 @@ class FixtureStore:
 
     @staticmethod
     def fixture_units():
-        return [dict(id=67, name="Phòng Tham mưu", parent_id=None, branch_id=67, requires_report=True),
-                dict(id=368, name="Ban Giám đốc", parent_id=None, branch_id=368, requires_report=True),
-                dict(id=259, name="Viện Công nghệ thông tin", parent_id=None, branch_id=259, requires_report=False),
-                dict(id=430, name="Phòng A trực thuộc Viện CNTT", parent_id=259, branch_id=259, requires_report=True),
-                dict(id=431, name="Ban A1 trực thuộc Phòng A", parent_id=430, branch_id=259, requires_report=True),
-                dict(id=432, name="Phòng B trực thuộc Viện CNTT", parent_id=259, branch_id=259, requires_report=True),
-                dict(id=23, name="Đơn vị ngoài phạm vi", parent_id=None, branch_id=23, requires_report=True)]
+        return [dict(id=67, name="Phòng Tham mưu", parent_id=None, branch_id=67, requires_report=True, roster_size=2),
+                dict(id=368, name="Ban Giám đốc", parent_id=None, branch_id=368, requires_report=True, roster_size=1),
+                dict(id=259, name="Viện Công nghệ thông tin", parent_id=None, branch_id=259, requires_report=False, roster_size=0),
+                dict(id=430, name="Phòng A trực thuộc Viện CNTT", parent_id=259, branch_id=259, requires_report=True, roster_size=3),
+                dict(id=431, name="Ban A1 trực thuộc Phòng A", parent_id=430, branch_id=259, requires_report=True, roster_size=2),
+                dict(id=432, name="Phòng B trực thuộc Viện CNTT", parent_id=259, branch_id=259, requires_report=True, roster_size=4),
+                dict(id=23, name="Đơn vị ngoài phạm vi", parent_id=None, branch_id=23, requires_report=True, roster_size=1)]
 
     def directory(self, actor):
         units = self.fixture_units()
@@ -97,7 +98,8 @@ class FixtureStore:
             dict(unit_id=direct["id"], unit_name=direct["name"], day=start, user_id=11, name="Cán bộ mẫu", username="fixture", status="sick"),
             dict(unit_id=direct["id"], unit_name=direct["name"], day=start + timedelta(days=1), user_id=11, name="Cán bộ mẫu", username="fixture", status="sick"),
         ]
-        return dict(start=start, end=end, units=units, groups=groups, reports=[], unreported=[], absences=absences)
+        absences = [row for row in absences if start <= row["day"] <= end]
+        return dict(start=start, end=end, units=units, groups=groups, reports=list(self.report_rows), unreported=[], absences=absences)
 
     def daily_overview(self, actor):
         if not actor["can_view_summary"]:
@@ -199,6 +201,63 @@ def test_summary_week_filter_and_counts(ui):
     assert client.get("/summary?period=unknown").status_code == 400
 
 
+def test_summary_context_exposes_roster_size(ui):
+    client, store, settings = ui
+    store.actor.update(unit_id=259, branch_id=259, can_view_all=False, can_view_summary=True)
+    data = store.summary(store.actor, local_today(), "day")
+    result = summary_context(data)
+    rows = {row["unit_id"]: row for row in result["days"][0]["rows"]}
+    assert rows[430]["roster_size"] == 3 and rows[431]["roster_size"] == 2
+
+
+def test_summary_day_form_for_institute_member(ui):
+    client, store, settings = ui
+    sign_in(client, settings)
+    store.actor.update(unit_id=259, branch_id=259, can_view_all=False, can_view_summary=True, report_unit_ids=[259])
+    response = client.get("/summary")  # period=day is the default
+    assert response.status_code == 200
+    for marker in ("Quản số", "Lý do vắng mặt", "Người báo", "Quản số vắng chi tiết", "Chưa báo", "Cán bộ mẫu"):
+        assert marker in response.text
+    assert "Tổng hợp đầu mối ngày" not in response.text
+    assert "Phòng A trực thuộc Viện CNTT" in response.text
+    assert "Mã đơn vị" not in response.text  # unit codes are not shown under unit names
+
+
+def test_summary_day_form_whole_institute_unchanged(ui):
+    client, store, settings = ui
+    sign_in(client, settings)
+    response = client.get("/summary")  # default fixture actor has can_view_all=True
+    assert response.status_code == 200
+    assert "Tổng hợp đầu mối ngày" in response.text
+    assert "Lý do vắng mặt" not in response.text
+    assert "Quản số vắng chi tiết" not in response.text
+    assert ">Người báo<" not in response.text
+
+
+def test_summary_day_form_reporter_and_unreported(ui):
+    client, store, settings = ui
+    sign_in(client, settings)
+    store.actor.update(unit_id=259, branch_id=259, can_view_all=False, can_view_summary=True, report_unit_ids=[259])
+    store.report_rows = [dict(unit_id=432, day=local_today(), unit_name="Phòng B trực thuộc Viện CNTT",
+                              reporter_name="Trần Văn Báo", total=4, present=3, absent=1,
+                              waiting=0, maternity=0, leave=0, sick=1, duty=0)]
+    response = client.get("/summary")
+    assert "Trần Văn Báo" in response.text
+    assert "Chưa báo" in response.text  # rooms 430/431 did not report
+
+
+def test_today_form_for_institute_member(ui):
+    client, store, settings = ui
+    sign_in(client, settings)
+    store.actor.update(unit_id=430, branch_id=259, can_view_all=False, can_view_summary=True, report_unit_ids=[430])
+    response = client.get("/today")
+    assert response.status_code == 200
+    for marker in ("Quân số trong ngày", "Quản số", "Lý do vắng mặt", "Người báo",
+                   "Quản số vắng chi tiết", "Chưa báo", "Cán bộ mẫu"):
+        assert marker in response.text
+    assert "Cán bộ vắng hôm nay" not in response.text
+
+
 def test_unconfigured_sso_still_boots(monkeypatch):
     def missing_configuration():
         raise RuntimeError("SSO configuration missing")
@@ -236,15 +295,19 @@ def test_parent_and_nested_rooms_have_exact_subtree_scope(ui):
     assert "Tổng hợp toàn viện" not in response.text and ">Toàn viện<" not in response.text
     assert "Tổng hợp đơn vị" in response.text
     response = client.get("/summary?unit_id=430")
-    assert "Mã đơn vị 430" in response.text and "Mã đơn vị 431" in response.text
-    # The selector retains the authorized subtree, while the result rows obey the filter.
-    assert "Mã đơn vị 432" not in response.text
+    assert "Mã đơn vị" not in response.text
+    # The selector retains the authorized subtree, while the result rows obey the
+    # filter: in-scope unit names appear in both the selector and a result row,
+    # while unit 432 only appears in the selector.
+    assert response.text.count("Phòng A trực thuộc Viện CNTT") >= 2
+    assert response.text.count("Ban A1 trực thuộc Phòng A") >= 2
+    assert response.text.count("Phòng B trực thuộc Viện CNTT") == 1
     assert client.get("/summary?unit_id=23").status_code == 403
     store.actor.update(unit_id=430, report_unit_ids=[430])
     response = client.get("/summary")
     assert response.status_code == 200
     assert "Phòng B trực thuộc Viện CNTT" not in response.text
-    assert "Mã đơn vị 431" in response.text
+    assert response.text.count("Ban A1 trực thuộc Phòng A") >= 2  # selector + result row
     assert client.get("/summary?unit_id=259").status_code == 403
     report = client.get("/report")
     assert report.status_code == 200 and 'name="unit_id" value="430"' in report.text
@@ -260,7 +323,7 @@ def test_group_only_parent_is_not_missing_and_old_reports_stay_counted(ui):
     day = local_today()
     units = [unit.copy() for unit in store.fixture_units() if unit["branch_id"] == 259]
     next(unit for unit in units if unit["id"] == 432)["requires_report"] = False
-    counts = dict(present=2, absent=1, leave=0, sick=1, duty=0, study=0, unexplained=0, total=3)
+    counts = dict(present=2, absent=1, waiting=0, maternity=0, leave=0, sick=1, duty=0, total=3)
     data = dict(start=day, end=day, units=units,
                 groups=[dict(id=259, name="Viện Công nghệ thông tin", unit_ids=[259,430,431,432])],
                 reports=[dict(counts, unit_id=430, day=day, unit_name="Phòng A trực thuộc Viện CNTT"),
@@ -421,6 +484,49 @@ def test_summary_period_ranges_forwarded_and_rendered(ui, query, first, last, da
     assert first in response.text and last in response.text
     assert response.text.count('class="summary-day"') == days
     assert 'value="month"' in response.text and 'value="range"' in response.text
+
+
+def test_new_reason_set_offered_and_shown(ui):
+    client, store, settings = ui
+    sign_in(client, settings)
+    # The report form offers exactly the new reasons (plus present); the old ones are gone.
+    report = client.get("/report")
+    assert report.status_code == 200
+    for label in ("Nghỉ chờ", "Nghỉ thai sản", "Nghỉ phép", "Ốm", "Công tác", "Đi học"):
+        assert label in report.text
+    assert "Không lý do" not in report.text
+    # The in-day table for a unit member shows the new reason columns.
+    store.actor.update(unit_id=259, branch_id=259, can_view_all=False, can_view_summary=True, report_unit_ids=[259])
+    response = client.get("/today")
+    assert response.status_code == 200
+    for label in ("Nghỉ chờ", "Thai sản", "Phép", "Ốm", "Công tác", "Đi học"):
+        assert label in response.text
+    assert "Không lý do" not in response.text
+
+
+def test_historical_reasons_stay_truthful_in_details(ui, monkeypatch):
+    client, store, settings = ui
+    sign_in(client, settings)
+    store.actor.update(unit_id=259, branch_id=259, can_view_all=False, can_view_summary=True, report_unit_ids=[259])
+    real_summary = store.summary
+
+    def summary(*args, **kwargs):
+        data = real_summary(*args, **kwargs)
+        # Unit 430 requires a report, so it always has a row in the in-day grid.
+        data["absences"] = [dict(unit_id=430, unit_name="Phòng A trực thuộc Viện CNTT", day=data["start"],
+                                 user_id=11, name="Cán bộ mẫu", username="fixture", status="unexplained"),
+                            dict(unit_id=430, unit_name="Phòng A trực thuộc Viện CNTT", day=data["start"],
+                                 user_id=12, name="Cán bộ đi học", username="fixture2", status="study")]
+        return data
+
+    monkeypatch.setattr(store, "summary", summary)
+    response = client.get("/summary")
+    assert response.status_code == 200
+    # The legacy reason shows up truthfully in the "Lý do lịch sử" column;
+    # "Đi học" is a regular reason column again.
+    assert "Lý do lịch sử" in response.text
+    assert "Cán bộ mẫu (Không lý do)" in response.text
+    assert "Cán bộ đi học" in response.text
 
 
 @pytest.mark.parametrize("query", [

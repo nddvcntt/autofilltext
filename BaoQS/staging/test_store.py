@@ -14,6 +14,27 @@ from psycopg.conninfo import make_conninfo
 
 from staging import store
 
+# Synthetic directory mirrors the production shape (current establishment):
+# root 255, flat ban/cơ quan (23), Tham mưu (67) with its command unit (371),
+# BGD (368), the modern institute 380 with rooms 278/999/998, and the modern
+# institute 382 with room 444. Legacy duplicates 259 and 24 (direct children
+# of 255, like production, deactivated in the directory, with direct members
+# but NO sub-units) fold into the modern same-name institutes and no longer
+# file reports of their own.
+ROOT = 255
+ALL_UNITS = {255, 23, 67, 371, 368, 380, 278, 382, 259, 999, 998, 24, 444}
+INSTITUTE_380 = {259, 999, 998, 380, 278}
+INSTITUTE_382 = {382, 24, 444}
+THAM_MUOU = {67, 371}
+# Report points: co quan file one report for the subtree (67 covers 371); each
+# modern room/ban under a specialized institute files its own; the modern
+# institute files for its direct members plus the legacy duplicate's members
+# (380 covers 259, 382 covers 24); legacy units themselves never file.
+# 255/23/278 have no non-admin members; 382 has none directly.
+REPORT_POINTS = {67, 368, 380, 999, 998, 382, 444}
+INSTITUTE_380_POINTS = {380, 999, 998}
+INSTITUTE_382_POINTS = {382, 444}
+
 
 @pytest.fixture
 def database(monkeypatch):
@@ -35,13 +56,24 @@ def database(monkeypatch):
                     full_name varchar(255) NOT NULL,unit_id integer REFERENCES public.units(id),
                     role varchar(32) NOT NULL DEFAULT 'member',sso_sub varchar(64),
                     is_active boolean NOT NULL DEFAULT true,password_hash varchar(128));''')
-                for unit in store.UNIT_IDS + (255,):
-                    conn.execute('INSERT INTO public.units(id,code,name) VALUES(%s,%s,%s)', (unit, str(unit), f'Unit {unit}'))
-                conn.execute("INSERT INTO public.units(id,code,name,parent_id)VALUES(999,'child','Child',259),(998,'sibling','Sibling',259)")
-                for row in [(1,'reporter','Reporter',999,'member'),(2,'person','Original name',999,'member'),
-                            (3,'staff','Staff',67,'member'),(4,'planner','Planner',67,'member'),
-                            (5,'director','Director',368,'member'),(6,'admin','Admin',255,'admin'),(7,'parent','Parent',259,'member'),(8,'sibling','Sibling',998,'member')]:
-                    conn.execute('INSERT INTO public.users(id,username,full_name,unit_id,role)VALUES(%s,%s,%s,%s,%s)',row)
+                # Current establishment: rooms are children of the MODERN institutes;
+                # the legacy duplicates are inactive leaf shells (direct members only).
+                for unit, parent, uname in [(255, None, 'Viện'), (23, 255, 'Unit 23'), (67, 255, 'Tham mưu'),
+                                            (371, 67, 'Unit 371'), (368, 255, 'BGD'),
+                                            (380, 255, 'Unit 380'), (278, 380, 'Unit 278'), (382, 255, 'Unit 382'),
+                                            (259, 255, 'Unit 259'), (999, 380, 'Child'), (998, 380, 'Sibling'),
+                                            (24, 255, 'Viện Tên lửa cũ'), (444, 382, 'Unit 444')]:
+                    conn.execute('INSERT INTO public.units(id,code,name,parent_id)VALUES(%s,%s,%s,%s)',
+                                 (unit, str(unit), uname, parent))
+                # Production deactivates the legacy duplicate units; keep 24 and 259 inactive.
+                conn.execute('UPDATE public.units SET is_active=false WHERE id IN (24, 259)')
+                for row in [(1, 'reporter', 'Reporter', 999, 'member'), (2, 'person', 'Original name', 999, 'member'),
+                            (3, 'staff', 'Staff', 67, 'member'), (4, 'planner', 'Planner', 67, 'member'),
+                            (5, 'leader', 'Leader', 371, 'unit_leader'), (6, 'director', 'Director', 368, 'member'),
+                            (7, 'parent', 'Parent', 259, 'member'), (8, 'sibling', 'Sibling', 998, 'member'),
+                            (9, 'admin', 'Admin', 255, 'admin'), (10, 'super', 'Super', 380, 'member'),
+                            (11, 'legacy', 'Legacy', 24, 'member'), (13, 'nested', 'Nested', 444, 'member')]:
+                    conn.execute('INSERT INTO public.users(id,username,full_name,unit_id,role)VALUES(%s,%s,%s,%s,%s)', row)
                 conn.execute(Path(__file__).with_name('db.sql').read_text(encoding='utf-8-sig'))
                 grants = Path(__file__).with_name('grants.sql').read_text().replace(':"app_role"', sql.Identifier(role).as_string(conn))
                 conn.execute(grants)
@@ -60,29 +92,32 @@ def edit_window(monkeypatch):
 
 
 def actor(username):
-    units = {'reporter':999,'person':999,'parent':259,'sibling':998,'staff':67,'planner':67,'director':368,'admin':255}
-    return store.bind_identity('https://sso.example', 'subject-'+username, username, units[username])
+    units = {'reporter': 999, 'person': 999, 'parent': 259, 'sibling': 998, 'staff': 67, 'planner': 67,
+             'leader': 371, 'director': 368, 'admin': 255, 'super': 380, 'legacy': 24, 'nested': 444}
+    return store.bind_identity('https://sso.example', 'subject-' + username, username, units[username])
 
 
 def entries(sick=True):
-    return [dict(user_id=1,status='present'), dict(user_id=2,status='sick' if sick else 'leave')]
+    return [dict(user_id=1, status='present'), dict(user_id=2, status='sick' if sick else 'leave')]
 
 
 def test_identity_live_roles_and_column_privileges(database):
-    normal, staff, planner, director, admin = [actor(name) for name in ('reporter','staff','planner','director','admin')]
-    assert normal['unit_id'] == 999 and normal['branch_id'] == 259 and normal['report_unit_ids'] == [999]
+    normal, staff, planner, leader, director, admin = [actor(name) for name in
+        ('reporter', 'staff', 'planner', 'leader', 'director', 'admin')]
+    assert normal['unit_id'] == 999 and normal['top_unit_id'] == 380 and normal['report_unit_ids'] == [999]
     assert not normal['can_view_all']
-    assert staff['can_view_all'] and staff['report_unit_ids'] == [67]
-    assert planner['report_unit_ids'] == [67,368]
-    assert director['can_view_all'] and not admin['can_view_summary'] and not admin['can_view_all']
+    assert staff['top_unit_id'] == 67 and staff['report_unit_ids'] == [67] and not staff['can_view_all']
+    assert planner['report_unit_ids'] == [67, 368]
+    assert leader['can_view_all'] and director['can_view_all']
+    assert admin['can_view_summary'] and not admin['can_view_all']
     with pytest.raises(PermissionError):
-        store.bind_identity('https://sso.example','different','reporter',999)
+        store.bind_identity('https://sso.example', 'different', 'reporter', 999)
     with pytest.raises(PermissionError):
-        store.bind_identity('https://wrong.example','subject-reporter','reporter',999)
+        store.bind_identity('https://wrong.example', 'subject-reporter', 'reporter', 999)
     with pytest.raises(PermissionError):
-        store.bind_identity('https://sso.example','subject-reporter','person',259)
+        store.bind_identity('https://sso.example', 'subject-reporter', 'person', 259)
     with pytest.raises(PermissionError):
-        store.bind_identity('https://sso.example','subject-person','person',67)
+        store.bind_identity('https://sso.example', 'subject-person', 'person', 67)
     with store._connect() as conn:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             conn.execute('SELECT password_hash FROM public.users')
@@ -92,55 +127,140 @@ def test_identity_live_roles_and_column_privileges(database):
     with psycopg.connect(database) as conn:
         conn.execute("UPDATE public.users SET unit_id=67 WHERE username='reporter'")
         conn.execute("UPDATE public.users SET is_active=false WHERE username='planner'")
-    assert store.load_actor('https://sso.example','subject-reporter')['unit_id'] == 67
-    assert store.load_actor('https://sso.example','subject-planner') is None
+    assert store.load_actor('https://sso.example', 'subject-reporter')['top_unit_id'] == 67
+    assert store.load_actor('https://sso.example', 'subject-planner') is None
 
 
 def test_hierarchical_scope_and_cross_branch_rejections(database):
-    normal, staff = actor('reporter'), actor('staff')
-    assert {row['id'] for row in store.directory(actor('parent'))['units']} == {259,998,999}
-    for target in (998,259,67):
+    normal, staff, parent, admin = actor('reporter'), actor('staff'), actor('parent'), actor('admin')
+    # Legacy 259 members and 380 members share the folded institute 380; the
+    # visible units are the report points of the folded family.
+    assert {row['id'] for row in store.directory(parent)['units']} == INSTITUTE_380_POINTS
+    assert {row['id'] for row in store.directory(normal)['units']} == INSTITUTE_380_POINTS
+    # A co quan member sees the co quan's single report point (371 files with 67).
+    assert {row['id'] for row in store.directory(staff)['units']} == {67}
+    # In-institute unit filters are allowed...
+    assert {row['id'] for row in store.summary(normal, unit_id=998)['units']} == {998}
+    assert {row['id'] for row in store.summary(normal, unit_id=380)['units']} == INSTITUTE_380_POINTS
+    # ...across institutes never.
+    for target in (67, 23, 368):
         with pytest.raises(PermissionError):
-            store.summary(normal,unit_id=target)
+            store.summary(normal, unit_id=target)
         with pytest.raises(PermissionError):
-            store.save_report(normal,target,[])
+            store.save_report(normal, target, [])
+    # A root-level account without superadmin sees no report point (the root
+    # only files a report when it has direct members; 'admin' does not count).
+    assert {row['id'] for row in store.directory(admin)['units']} == set()
     with pytest.raises(PermissionError):
-        store.summary(actor('admin'))
-    directory = store.directory(normal)
-    assert {row['id'] for row in directory['units']} == {999}
-    assert {row['id'] for row in store.directory(staff)['units']} == set(store.UNIT_IDS) | {998,999}
+        store.summary(admin, unit_id=67)
+
+
+def test_inactive_legacy_unit_folds_into_modern_institute(database):
+    legacy = actor('legacy')
+    # Even though unit 24 is deactivated in the directory, its members map to the
+    # modern same-name institute 382 and keep full institute visibility.
+    assert legacy['unit_id'] == 24 and legacy['top_unit_id'] == 382
+    assert legacy['can_view_summary'] and not legacy['can_view_all']
+    # Current establishment: the legacy unit no longer files its own report; its
+    # member files the modern institute's report (roster: 382's direct members
+    # plus the legacy unit's members — here only user 11).
+    assert legacy['report_unit_ids'] == [382]
+    assert {row['id'] for row in store.directory(legacy)['units']} == INSTITUTE_382_POINTS
+    # A modern room of the folded institute keeps its own report.
+    nested = actor('nested')
+    assert nested['unit_id'] == 444 and nested['top_unit_id'] == 382
+    assert nested['report_unit_ids'] == [444]
+    assert {row['id'] for row in store.directory(nested)['units']} == INSTITUTE_382_POINTS
+    # Files the modern institute's report covering the legacy member...
+    store.save_report(legacy, 382, [dict(user_id=11, status='present')])
+    # ...but can never file the legacy unit's own report...
     with pytest.raises(PermissionError):
-        store.save_report(normal, 67, [])
+        store.save_report(legacy, 24, [dict(user_id=11, status='present')])
+    # ...view the folded modern institute...
+    assert {row['id'] for row in store.summary(legacy, unit_id=382)['units']} == INSTITUTE_382_POINTS
+    # Filtering by the legacy unit shows the modern institute's family.
+    assert {row['id'] for row in store.summary(legacy, unit_id=24)['units']} == INSTITUTE_382_POINTS
+    # ...but never another institute.
+    for target in (380, 259, 67, 23, 368):
+        with pytest.raises(PermissionError):
+            store.summary(legacy, unit_id=target)
+        with pytest.raises(PermissionError):
+            store.save_report(legacy, target, [])
+
+
+def test_user_without_unit_is_rejected_with_clear_message(database):
+    with psycopg.connect(database) as conn:
+        conn.execute("INSERT INTO public.users(id,username,full_name,unit_id,role)VALUES(12,'nodept','No Dept',NULL,'member')")
+    with pytest.raises(PermissionError, match='chưa được gán đơn vị'):
+        store.bind_shared_profile('nodept', None)
+    # The OIDC/SSO path also refuses a unitless account (its profile has no unit).
     with pytest.raises(PermissionError):
-        store.summary(normal, unit_id=67)
+        store.bind_identity('https://sso.example', 'subject-nodept', 'nodept', None)
+    with pytest.raises(PermissionError):
+        store.bind_oidc_username('nodept')
 
 
 def test_report_edits_and_rejections(database):
-    normal, staff, planner = actor('reporter'), actor('staff'), actor('planner')
-    saved = store.save_report(normal,999,entries(),expected_revision=0)
+    normal, staff, planner, leader = actor('reporter'), actor('staff'), actor('planner'), actor('leader')
+    saved = store.save_report(normal, 999, entries(), expected_revision=0)
     assert saved['report']['revision'] == 1
     assert len(saved['roster']) == 2
     with pytest.raises(ValueError):
-        store.save_report(normal,999,entries(False),expected_revision=0)
-    assert store.save_report(normal,999,entries(False),expected_revision=1)['report']['revision'] == 2
-    for bad in [[dict(user_id=3,status='present')], [dict(user_id=1,status='present')]*2,
-                [dict(user_id=1,status='invalid'), dict(user_id=2,status='present')], []]:
+        store.save_report(normal, 999, entries(False), expected_revision=0)
+    assert store.save_report(normal, 999, entries(False), expected_revision=1)['report']['revision'] == 2
+    for bad in [[dict(user_id=3, status='present')], [dict(user_id=1, status='present')]*2,
+                [dict(user_id=1, status='invalid'), dict(user_id=2, status='present')], []]:
         with pytest.raises(ValueError):
-            store.save_report(normal,999,bad)
+            store.save_report(normal, 999, bad)
     with pytest.raises(PermissionError):
-        store.save_report(normal,67,[])
+        store.save_report(normal, 67, [])
+    # A sub-unit of a co quan (371) no longer files its own report.
     with pytest.raises(PermissionError):
-        store.save_report(staff,368,[dict(user_id=5,status='present')])
-    store.save_report(planner,368,[dict(user_id=5,status='present')])
+        store.save_report(leader, 371, [dict(user_id=5, status='present')])
+    with pytest.raises(PermissionError):
+        store.save_report(staff, 368, [dict(user_id=6, status='present')])
+    store.save_report(planner, 368, [dict(user_id=6, status='present')])
     with pytest.raises(ValueError):
-        store.save_report(normal,999,entries(),day=store.today()-timedelta(days=1))
-    assert {u["id"] for u in store.summary(normal)["units"]} == {999}
-    result=store.summary(staff)
-    report=next(r for r in result['reports'] if r['unit_id']==999)
-    assert report['total']==2 and report['present']==1 and report['leave']==1 and report['sick']==0
-    assert len(result['absences'])==1
-    assert len(result['unreported'])==3
-    assert store.summary(staff,user_id=1)['absences']==[]
+        store.save_report(normal, 999, entries(), day=store.today() - timedelta(days=1))
+    assert {u["id"] for u in store.summary(normal)["units"]} == INSTITUTE_380_POINTS
+    result = store.summary(leader)
+    report = next(r for r in result['reports'] if r['unit_id'] == 999)
+    assert report['total'] == 2 and report['present'] == 1 and report['leave'] == 1 and report['sick'] == 0
+    assert len(result['absences']) == 1
+    # The co quan files one report for its whole subtree (371 is not a point);
+    # legacy units 259/24 never appear (their members file with 380/382).
+    assert {row['unit_id'] for row in result['unreported']} == {67, 380, 998, 382, 444}
+    assert store.summary(leader, user_id=1)['absences'] == []
+
+
+def test_new_reason_statuses_and_historical_entries(database):
+    normal = actor('reporter')
+    saved = store.save_report(normal, 999, [dict(user_id=1, status='waiting'), dict(user_id=2, status='maternity')],
+                              expected_revision=0)
+    assert saved['report']['revision'] == 1
+    # The deprecated status can no longer be entered in a report.
+    with pytest.raises(ValueError):
+        store.save_report(normal, 999, [dict(user_id=1, status='unexplained'), dict(user_id=2, status='present')],
+                          expected_revision=1)
+    # Study (Di hoc) is a regular reason again.
+    saved_study = store.save_report(normal, 999, [dict(user_id=1, status='study'), dict(user_id=2, status='present')],
+                                    expected_revision=1)
+    assert saved_study['report']['revision'] == 2
+    report = store.get_report(normal, 999)
+    assert {r['user_id']: r['status'] for r in report['roster']} == {1: 'study', 2: 'present'}
+    history = report['history'][0]
+    assert history['study'] == 1 and history['present'] == 1 and history['absent'] == 1
+    row = next(r for r in store.summary(normal)['reports'] if r['unit_id'] == 999)
+    assert row['study'] == 1 and row['absent'] == 1
+    # Historical entries keep their true status, still count as absent, and show the old label.
+    with psycopg.connect(database) as conn:
+        yesterday = store.today() - timedelta(days=1)
+        conn.execute("INSERT INTO baoqs.reports(unit_id,day,unit_name,reporter_id,reporter_name) VALUES(999,%s,'Child',1,'Reporter')", (yesterday,))
+        conn.execute("INSERT INTO baoqs.entries(unit_id,day,user_id,name,username,status) VALUES(999,%s,2,'Original name','person','study')", (yesterday,))
+    historic = store.summary(normal, day=yesterday)
+    row = next(r for r in historic['reports'] if r['unit_id'] == 999)
+    assert row['absent'] == 1 and row['waiting'] == 0 and row['maternity'] == 0
+    assert historic['absences'][0]['status'] == 'study'
 
 
 def test_deadline_blocks_new_and_update_but_registered_admin_can_update(database, monkeypatch):
@@ -161,63 +281,86 @@ def test_deadline_blocks_new_and_update_but_registered_admin_can_update(database
     assert updated['report']['revision'] == 2
 
 
-def test_moves_history_and_missing_reports(database,monkeypatch):
-    real_today=store.today()
-    monkeypatch.setattr(store,'today',lambda:real_today-timedelta(days=7))
-    normal,staff=actor('reporter'),actor('staff')
-    store.save_report(normal,999,entries())
-    monkeypatch.setattr(store,'today',lambda:real_today)
+def test_moves_history_and_missing_reports(database, monkeypatch):
+    real_today = store.today()
+    monkeypatch.setattr(store, 'today', lambda: real_today - timedelta(days=7))
+    normal, staff = actor('reporter'), actor('staff')
+    store.save_report(normal, 999, entries())
+    monkeypatch.setattr(store, 'today', lambda: real_today)
     with psycopg.connect(database) as conn:
         conn.execute("UPDATE public.users SET unit_id=67,full_name='New name' WHERE id=2")
         conn.execute("UPDATE public.units SET name='Renamed unit' WHERE id=999")
-    current=store.get_report(normal,999)
-    assert [r['user_id'] for r in current['roster']]==[1]
-    historic=store.summary(staff,day=real_today-timedelta(days=7))
-    assert historic['absences'][0]['name']=='Original name'
-    assert historic['absences'][0]['unit_name']=='Child'
-    assert len(store.summary(staff)['unreported'])==5
-    store.save_report(normal,999,[dict(user_id=1,status='present')])
-    store.save_report(staff,67,[dict(user_id=2,status='sick'),dict(user_id=3,status='present'),dict(user_id=4,status='present')])
-    assert store.summary(staff,period='week',unit_id=67,user_id=2)['absences'][0]['name']=='New name'
+    current = store.get_report(normal, 999)
+    assert [r['user_id'] for r in current['roster']] == [1]
+    historic = store.summary(normal, day=real_today - timedelta(days=7))
+    assert historic['absences'][0]['name'] == 'Original name'
+    assert historic['absences'][0]['unit_name'] == 'Child'
+    # Family 380 report points: 380 (covers 259's member), 999, 998.
+    assert len(store.summary(normal)['unreported']) == 3
+    store.save_report(normal, 999, [dict(user_id=1, status='present')])
+    # The co quan's single report covers the command unit (371) as well.
+    store.save_report(staff, 67, [dict(user_id=2, status='sick'), dict(user_id=3, status='present'),
+                                  dict(user_id=4, status='present'), dict(user_id=5, status='present')])
+    assert store.summary(staff, period='week', unit_id=67, user_id=2)['absences'][0]['name'] == 'New name'
 
 
-def test_daily_overview_is_today_branch_read_only(database, monkeypatch):
+def test_daily_overview_is_today_institute_read_only(database, monkeypatch):
     current_day = store.today()
-    normal, sibling, parent, staff, director, admin = [actor(name) for name in
-        ('reporter','sibling','parent','staff','director','admin')]
+    normal, sibling, parent, staff, leader, director, admin = [actor(name) for name in
+        ('reporter', 'sibling', 'parent', 'staff', 'leader', 'director', 'admin')]
     monkeypatch.setattr(store, 'today', lambda: current_day - timedelta(days=1))
-    store.save_report(sibling,998,[dict(user_id=8,status='leave')])
+    store.save_report(sibling, 998, [dict(user_id=8, status='leave')])
     monkeypatch.setattr(store, 'today', lambda: current_day)
-    store.save_report(normal,999,entries())
-    store.save_report(sibling,998,[dict(user_id=8,status='sick')])
-    store.save_report(parent,259,[dict(user_id=7,status='present')])
-    store.save_report(staff,67,[dict(user_id=3,status='present'),dict(user_id=4,status='present')])
+    store.save_report(normal, 999, entries())
+    store.save_report(sibling, 998, [dict(user_id=8, status='sick')])
+    # Current establishment: the legacy unit 259 member files the modern
+    # institute 380's report, whose roster also covers 380's own member (10).
+    store.save_report(parent, 380, [dict(user_id=7, status='present'), dict(user_id=10, status='present')])
+    # The co quan's single report covers the command unit (371) as well.
+    store.save_report(staff, 67, [dict(user_id=3, status='present'), dict(user_id=4, status='present'),
+                                  dict(user_id=5, status='present')])
     overview = store.daily_overview(normal)
+    all_units = {u['id']: u for u in store.daily_overview(leader)['units']}
+    assert all_units[999]['roster_size'] == 2 and all_units[444]['roster_size'] == 1
+    assert all_units[67]['roster_size'] == 3  # co quan roster spans the command unit
+    assert all_units[380]['roster_size'] == 2  # institute roster spans legacy unit 259
     assert overview['start'] == overview['end'] == overview['day'] == current_day
     assert overview['period'] == 'day'
-    assert {unit['id'] for unit in overview['units']} == {259,998,999}
-    assert {row['unit_id'] for row in overview['reports']} == {259,998,999}
-    assert {row['user_id'] for row in overview['absences']} == {2,8}
+    assert {unit['id'] for unit in overview['units']} == INSTITUTE_380_POINTS
+    assert {row['unit_id'] for row in overview['reports']} == {380, 998, 999}
+    assert {row['user_id'] for row in overview['absences']} == {2, 8}
     assert all(row['day'] == current_day for row in overview['reports'] + overview['absences'])
-    assert store.summary(normal)['reports'][0]['unit_id'] == 999
-    for target in (998,259,67):
-        with pytest.raises(PermissionError): store.summary(normal,day=current_day-timedelta(days=1),unit_id=target)
-        with pytest.raises(PermissionError): store.get_report(normal,target)
-        with pytest.raises(PermissionError): store.save_report(normal,target,[])
-    with pytest.raises(TypeError): store.daily_overview(normal,day=current_day-timedelta(days=1))
-    with pytest.raises(TypeError): store.daily_overview(normal,unit_id=67)
-    with pytest.raises(PermissionError): store.daily_overview(admin)
-    for all_reader in (staff,director):
-        assert {unit['id'] for unit in store.daily_overview(all_reader)['units']} == set(store.UNIT_IDS) | {998,999}
+    assert store.summary(normal)['reports'][0]['unit_id'] == 380
+    for target in (67, 368, 23, 382):
+        with pytest.raises(PermissionError):
+            store.summary(normal, unit_id=target)
+        with pytest.raises(PermissionError):
+            store.get_report(normal, target)
+        with pytest.raises(PermissionError):
+            store.save_report(normal, target, [])
+    # Same-institute units are readable but still not reportable by members.
+    assert {row['id'] for row in store.summary(normal, unit_id=998)['units']} == {998}
+    with pytest.raises(PermissionError):
+        store.get_report(normal, 998)
+    with pytest.raises(PermissionError):
+        store.save_report(normal, 998, [])
+    with pytest.raises(TypeError):
+        store.daily_overview(normal, day=current_day - timedelta(days=1))
+    with pytest.raises(TypeError):
+        store.daily_overview(normal, unit_id=67)
+    for all_reader in (leader, director):
+        assert {unit['id'] for unit in store.daily_overview(all_reader)['units']} == REPORT_POINTS
+    assert {unit['id'] for unit in store.daily_overview(admin)['units']} == set()
     # Client-side role claims never widen the live actor's scope.
-    forged = dict(normal,can_view_all=True,branch_id=67)
-    assert {unit['id'] for unit in store.daily_overview(forged)['units']} == {259,998,999}
+    forged = dict(normal, can_view_all=True, top_unit_id=380)
+    assert {unit['id'] for unit in store.daily_overview(forged)['units']} == INSTITUTE_380_POINTS
     with psycopg.connect(database) as conn:
-        conn.execute('UPDATE public.users SET unit_id=67 WHERE id=1')
-    assert {unit['id'] for unit in store.daily_overview(normal)['units']} == set(store.UNIT_IDS) | {998,999}
+        conn.execute("UPDATE public.users SET unit_id=371, role='unit_leader' WHERE id=1")
+    assert {unit['id'] for unit in store.daily_overview(normal)['units']} == REPORT_POINTS
     with psycopg.connect(database) as conn:
         conn.execute('UPDATE public.users SET is_active=false WHERE id=1')
-    with pytest.raises(PermissionError): store.daily_overview(normal)
+    with pytest.raises(PermissionError):
+        store.daily_overview(normal)
 
 
 def test_daily_overview_scope_and_fixed_day_without_database(monkeypatch):
@@ -226,26 +369,30 @@ def test_daily_overview_scope_and_fixed_day_without_database(monkeypatch):
         def __exit__(self, *args): pass
     marker = Connection()
     monkeypatch.setattr(store, '_connect', lambda: marker)
-    current = dict(id=1,can_view_summary=True,can_view_all=False,branch_id=259)
+    current = dict(id=1, unit_id=999, top_unit_id=380, can_view_summary=True, can_view_all=False)
     monkeypatch.setattr(store, '_actor', lambda conn, user_id: current.copy())
-    mapping = {259:259,999:259,998:259,67:67,368:368,24:24}
-    units = {unit:dict(id=unit) for unit in mapping}
-    monkeypatch.setattr(store, '_directory', lambda conn: (units,mapping))
+    mapping = {259: 380, 999: 380, 998: 380, 380: 380, 278: 380, 67: 67, 371: 67, 368: 368, 255: 255}
+    units = {unit: dict(id=unit, name=f'Unit {unit}', sort_order=10) for unit in mapping}
+    monkeypatch.setattr(store, '_directory', lambda conn: (units, mapping))
     calls = []
-    def read(conn, directory, branches, selected, day, period, start, end, person):
+    def read(conn, directory, branches, selected, day, period, start, end, person, page=1):
         calls.append((selected, day, period, start, end, person))
-        return {'selected':selected}
+        return {'selected': selected}
     monkeypatch.setattr(store, '_read_summary', read)
     fixed_day = store._day('2026-11-27')
     monkeypatch.setattr(store, 'today', lambda: fixed_day)
-    assert set(store.daily_overview(dict(id=1,can_view_all=True))['selected']) == {259,999,998}
-    assert calls[-1][1:] == (fixed_day,'day',fixed_day,fixed_day+timedelta(days=1),None)
+    assert set(store.daily_overview(dict(id=1, can_view_all=True))['selected']) == INSTITUTE_380
+    assert calls[-1][1:] == (fixed_day, 'day', fixed_day, fixed_day + timedelta(days=1), None)
     current['can_view_all'] = True
     assert set(store.daily_overview(dict(id=1))['selected']) == set(mapping)
     current['can_view_summary'] = False
-    with pytest.raises(PermissionError): store.daily_overview(dict(id=1))
-    with pytest.raises(TypeError): store.daily_overview(dict(id=1),period='week')
+    with pytest.raises(PermissionError):
+        store.daily_overview(dict(id=1))
+    with pytest.raises(TypeError):
+        store.daily_overview(dict(id=1), period='week')
     assert len(calls) == 2
+
+
 def test_scoped_application_admin(database):
     reporter = actor('reporter')
     assert not reporter['can_manage_holidays']
@@ -260,18 +407,19 @@ def test_scoped_application_admin(database):
 
 
 def test_superadmin_grant_and_revocation(database):
-    account = actor('reporter')
+    account = actor('super')
     with psycopg.connect(database) as conn:
         conn.execute("INSERT INTO baoqs.admins(user_id,is_superadmin) VALUES(%s,true)", (account['id'],))
-    elevated = store.load_actor('https://sso.example', 'subject-reporter')
+    elevated = store.load_actor('https://sso.example', 'subject-super')
     assert elevated['can_manage_holidays'] and elevated['can_view_all']
-    assert set(elevated['report_unit_ids']) == set(store.UNIT_IDS) | {998,999}
-    store.save_report(elevated, 998, [dict(user_id=8,status='present')])
+    # Superadmins file for every report point (not for non-point sub-units).
+    assert set(elevated['report_unit_ids']) == REPORT_POINTS
+    store.save_report(elevated, 998, [dict(user_id=8, status='present')])
     assert store.summary(elevated, period='week', unit_id=998)['reports']
     with psycopg.connect(database) as conn:
         conn.execute("DELETE FROM baoqs.admins WHERE user_id=%s", (account['id'],))
     with pytest.raises(PermissionError):
-        store.save_report(elevated, 998, [dict(user_id=8,status='present')])
+        store.save_report(elevated, 998, [dict(user_id=8, status='present')])
 
 
 def test_range_pages_keep_complete_period_and_scope(database):

@@ -11,8 +11,39 @@ from zoneinfo import ZoneInfo
 import psycopg
 from psycopg.rows import dict_row
 
-UNIT_IDS = (23, 67, 68, 63, 104, 64, 105, 259, 24, 263, 262, 265, 264, 368)
-STATUSES = ('present', 'leave', 'sick', 'duty', 'study', 'unexplained')
+# Directory roots: the institute and the whole-institute viewer groups.
+ROOT_UNIT = 255
+BGD_UNIT = 368
+THAM_MUOU_UNIT = 67
+THAM_MUOU_COMMAND_UNIT = 371
+# Legacy duplicate units from the pre-reorganization directory: folded into the modern same-name institute.
+LEGACY_MAP = {24: 382, 259: 380, 262: 386, 263: 384, 264: 390, 265: 388}
+# Specialized institutes: the only branches whose sub-units (rooms/bans) file separate reports.
+# Every other top unit (BGD, the co quan) files ONE report covering its whole subtree.
+SPECIALIZED_INSTITUTES = frozenset(LEGACY_MAP.values())
+
+
+def _is_legacy_unit(unit_id, units):
+    """True for the pre-reorganization duplicate units and their descendants.
+
+    Under the current establishment they no longer exist as report points:
+    their members belong to the modern same-name institute.
+    """
+    cursor, seen = unit_id, set()
+    while cursor is not None:
+        if cursor in seen:
+            return False
+        seen.add(cursor)
+        if cursor in LEGACY_MAP:
+            return True
+        row = units.get(cursor) if units else None
+        if row is None:
+            return False
+        cursor = row['parent_id']
+    return False
+STATUSES = ('present', 'waiting', 'maternity', 'leave', 'sick', 'duty', 'study')
+# Historical statuses kept in the database for truthful display; they are no longer reportable.
+LEGACY_STATUSES = ('unexplained',)
 
 
 def now_vn():
@@ -42,14 +73,27 @@ def _directory(conn):
     for row in rows:
         cursor, seen = row['id'], set()
         while cursor is not None:
-            if cursor in seen or cursor not in units or not units[cursor]['is_active']:
+            if cursor in seen:
+                break
+            if cursor in LEGACY_MAP:
+                # Deactivated legacy duplicate: fold into the modern same-name institute.
+                mapping[row['id']] = LEGACY_MAP[cursor]
+                break
+            if cursor not in units or not units[cursor]['is_active']:
                 break
             seen.add(cursor)
-            if cursor in UNIT_IDS:
+            if cursor == ROOT_UNIT:
+                mapping[row['id']] = ROOT_UNIT
+                break
+            if units[cursor]['parent_id'] == ROOT_UNIT:
                 mapping[row['id']] = cursor
                 break
             cursor = units[cursor]['parent_id']
     return units, mapping
+
+
+def _unit_key(units, mapping, unit_id):
+    return (units[mapping[unit_id]]['sort_order'], units[unit_id]['sort_order'], units[unit_id]['name'], unit_id)
 
 
 def _subtree(root, units, allowed):
@@ -65,8 +109,10 @@ def _scope(actor, units, mapping):
     if not actor['can_view_summary']:
         return []
     if actor['can_view_all']:
-        return sorted(mapping, key=lambda i: (UNIT_IDS.index(mapping[i]), units[i]['sort_order'], units[i]['name'], i))
-    return _subtree(actor['unit_id'], units, mapping)
+        return sorted(mapping, key=lambda i: _unit_key(units, mapping, i))
+    if actor['unit_id'] == ROOT_UNIT:
+        return [ROOT_UNIT] if ROOT_UNIT in mapping else []
+    return sorted((i for i in mapping if mapping[i] == actor['top_unit_id']), key=lambda i: _unit_key(units, mapping, i))
 
 
 def _direct_counts(conn):
@@ -74,9 +120,57 @@ def _direct_counts(conn):
         "SELECT unit_id,count(*) AS count FROM public.users WHERE is_active AND username<>'admin' GROUP BY unit_id").fetchall()}
 
 
+def _point_units(unit_id, units, mapping):
+    """Units whose members are covered by this report point's roster."""
+    top = mapping.get(unit_id)
+    if top == unit_id and unit_id != ROOT_UNIT and unit_id not in SPECIALIZED_INSTITUTES:
+        # A non-institute top unit (co quan): one report covers the whole subtree.
+        return [i for i in mapping if mapping[i] == unit_id]
+    if top == unit_id and unit_id in SPECIALIZED_INSTITUTES:
+        # The modern institute covers its direct members plus the members of the
+        # pre-reorganization duplicate units (current establishment).
+        return [unit_id] + [i for i in mapping if mapping[i] == unit_id and _is_legacy_unit(i, units)]
+    return [unit_id]
+
+
+def _point_size(unit_id, units, mapping, counts):
+    return sum(counts.get(i, 0) for i in _point_units(unit_id, units, mapping))
+
+
+def _is_report_point(unit_id, units, mapping, counts):
+    """A unit files its own daily report.
+
+    - co quan (non-institute top unit): one report for the whole subtree;
+    - specialized institute: the modern institute covers its direct members and
+      the members of the pre-reorganization duplicate units (current
+      establishment); each modern room/ban files separately;
+    - legacy duplicate units (and their descendants) never report — their
+      people are counted in the modern institute's report;
+    - sub-units of a co quan never report (their people are counted in the
+      co quan's single report).
+    """
+    top = mapping.get(unit_id)
+    if top is None:
+        return counts.get(unit_id, 0) > 0
+    if top in SPECIALIZED_INSTITUTES:
+        if _is_legacy_unit(unit_id, units):
+            return False
+        if top == unit_id:
+            return _point_size(unit_id, units, mapping, counts) > 0
+        return counts.get(unit_id, 0) > 0
+    if top == unit_id:
+        if unit_id == ROOT_UNIT:
+            return counts.get(unit_id, 0) > 0
+        return _point_size(unit_id, units, mapping, counts) > 0
+    return False
+
+
 def _unit_row(unit_id, units, mapping, counts):
+    roster = (_point_size(unit_id, units, mapping, counts) if _is_report_point(unit_id, units, mapping, counts)
+              else counts.get(unit_id, 0))
     return dict(id=unit_id, name=units[unit_id]['name'], parent_id=units[unit_id]['parent_id'],
-                branch_id=mapping[unit_id], requires_report=counts.get(unit_id, 0) > 0)
+                branch_id=mapping[unit_id], requires_report=roster > 0,
+                roster_size=roster)
 
 
 def _actor(conn, user_id):
@@ -89,23 +183,33 @@ def _actor(conn, user_id):
         raise PermissionError('Tài khoản đã bị khóa hoặc không còn tồn tại.')
     units, mapping = _directory(conn)
     unit = user['unit_id']
-    branch = mapping.get(unit)
     admin = user['local_admin'] or (user['username'] == 'admin' and user['role'] == 'admin')
-    if branch is None and not admin:
-        raise PermissionError('Đơn vị chưa thuộc danh mục báo quân số.')
-    planner = branch == 67 and user['username'] == os.getenv('PLANNER_LOGIN', '')
     superadmin = user['superadmin']
+    top = mapping.get(unit)
+    if top is None:
+        if unit is None:
+            raise PermissionError('Tài khoản chưa được gán đơn vị trong danh bạ.')
+        if unit not in units or not units[unit]['is_active']:
+            raise PermissionError('Đơn vị đã ngừng hoạt động.')
+        top = unit
+    institute_wide = (superadmin or top == BGD_UNIT
+                      or (user['role'] == 'unit_leader' and unit == THAM_MUOU_COMMAND_UNIT))
+    planner = top == THAM_MUOU_UNIT and user['username'] == os.getenv('PLANNER_LOGIN', '')
+    counts = _direct_counts(conn)
     if superadmin:
-        report_units = sorted(mapping, key=lambda i: (i != unit, UNIT_IDS.index(mapping[i]), units[i]['sort_order'], i))
+        report_units = sorted((i for i in mapping if _is_report_point(i, units, mapping, counts)),
+                              key=lambda i: (i != unit, _unit_key(units, mapping, i)))
     else:
-        report_units = [unit] if branch is not None else []
-        if planner and unit != 368:
-            report_units.append(368)
-    # Preserve direct unit membership and use its branch only for read scope.
+        # Members of a co quan (and of its sub-units) file the co quan's single report.
+        point = unit if _is_report_point(unit, units, mapping, counts) else top
+        report_units = [point]
+        if planner and point != BGD_UNIT and _is_report_point(BGD_UNIT, units, mapping, counts):
+            report_units.append(BGD_UNIT)
+    # Preserve direct unit membership; the institute-level top unit sets the read scope.
     return dict(id=user['id'], username=user['username'], full_name=user['full_name'], unit_id=unit,
                 unit_name=units.get(unit, {}).get('name'),
-                branch_id=branch, can_view_summary=superadmin or branch is not None,
-                can_view_all=superadmin or branch in (67, 368), can_manage_holidays=admin,
+                top_unit_id=top, can_view_summary=True,
+                can_view_all=institute_wide, can_manage_holidays=admin,
                 local_admin=bool(user['local_admin']), superadmin=superadmin,
                 report_unit_ids=report_units)
 
@@ -189,7 +293,8 @@ def directory(actor):
         current = _actor(conn, actor['id'])
         units, mapping = _directory(conn)
         counts = _direct_counts(conn)
-        return dict(units=[_unit_row(i, units, mapping, counts) for i in _scope(current, units, mapping)],
+        points = [i for i in _scope(current, units, mapping) if _is_report_point(i, units, mapping, counts)]
+        return dict(units=[_unit_row(i, units, mapping, counts) for i in points],
                     report_units=[_unit_row(i, units, mapping, counts) for i in current['report_unit_ids'] if i in mapping])
 
 
@@ -209,9 +314,13 @@ def report_editable(actor, now=None):
     return current.hour < 8 or bool(actor.get('local_admin') or actor.get('superadmin'))
 
 
-def _roster(conn, unit_id, mapping):
+def _roster(conn, unit_id, units, mapping):
     rows = conn.execute("SELECT id,username,full_name,unit_id FROM public.users WHERE is_active AND username<>'admin' ORDER BY full_name,id").fetchall()
-    return [dict(user_id=r['id'], username=r['username'], name=r['full_name']) for r in rows if r['unit_id'] == unit_id]
+    # A co quan's roster covers its whole subtree; the modern institute covers
+    # its direct members plus the legacy duplicate units; every other report
+    # point (room/ban) covers its direct members only.
+    covered = _point_units(unit_id, units, mapping)
+    return [dict(user_id=r['id'], username=r['username'], name=r['full_name']) for r in rows if r['unit_id'] in covered]
 
 
 def get_report(actor, unit_id, day=None):
@@ -221,11 +330,13 @@ def get_report(actor, unit_id, day=None):
         report = conn.execute('SELECT * FROM baoqs.reports WHERE unit_id=%s AND day=%s', (unit_id, day)).fetchone()
         entries = conn.execute('SELECT user_id,username,name,status FROM baoqs.entries WHERE unit_id=%s AND day=%s ORDER BY name,user_id', (unit_id, day)).fetchall()
         statuses = {r['user_id']: r['status'] for r in entries}
-        roster = ([dict(r, status=statuses.get(r['user_id'], 'present')) for r in _roster(conn, unit_id, mapping)]
+        roster = ([dict(r, status=statuses.get(r['user_id'], 'present')) for r in _roster(conn, unit_id, units, mapping)]
                   if day == today() else entries)
         history = conn.execute('''SELECT r.*,count(e.user_id)::integer AS total,
             count(e.user_id) FILTER(WHERE e.status='present')::integer AS present,
             count(e.user_id) FILTER(WHERE e.status<>'present')::integer AS absent,
+            count(e.user_id) FILTER(WHERE e.status='waiting')::integer AS waiting,
+            count(e.user_id) FILTER(WHERE e.status='maternity')::integer AS maternity,
             count(e.user_id) FILTER(WHERE e.status='leave')::integer AS leave,
             count(e.user_id) FILTER(WHERE e.status='sick')::integer AS sick,
             count(e.user_id) FILTER(WHERE e.status='duty')::integer AS duty,
@@ -252,7 +363,7 @@ def save_report(actor, unit_id, entries, day=None, expected_revision=None):
                 raise ValueError('Chỉ được cập nhật báo cáo trong ngày.')
             if not report_editable(current, now_vn()):
                 raise PermissionError('Đã quá 08:00. Báo cáo chỉ còn quyền xem, liên hệ quản trị viên nếu cần điều chỉnh.')
-            roster = _roster(conn, unit_id, mapping)
+            roster = _roster(conn, unit_id, units, mapping)
             if len(entries) != len(roster) or {e['user_id'] for e in entries} != {r['user_id'] for r in roster}:
                 raise ValueError('Danh sách cán bộ đã thay đổi. Vui lòng tải lại báo cáo.')
             prior = conn.execute('SELECT revision FROM baoqs.reports WHERE unit_id=%s AND day=%s FOR UPDATE', (unit_id, day)).fetchone()
@@ -324,7 +435,17 @@ def summary(actor, day=None, period='day', unit_id=None, user_id=None, month=Non
         allowed = _scope(current, units, mapping)
         if unit_id is not None and unit_id not in allowed:
             raise PermissionError('Đơn vị nằm ngoài phạm vi được xem.')
-        selected = _subtree(unit_id, units, allowed) if unit_id is not None else allowed
+        if unit_id is None:
+            selected = allowed
+        elif unit_id in LEGACY_MAP:
+            # The pre-reorganization duplicate unit no longer exists in the current
+            # establishment; its people belong to the modern same-name institute.
+            selected = [u for u in allowed if mapping[u] == LEGACY_MAP[unit_id]]
+        elif mapping[unit_id] == unit_id:
+            # An institute-level unit pulls in its whole family (including legacy duplicates).
+            selected = [u for u in allowed if mapping[u] == unit_id]
+        else:
+            selected = _subtree(unit_id, units, allowed)
         return _read_summary(conn, units, mapping, selected, day, period, start_date, end_date, user_id, page)
 
 
@@ -335,7 +456,7 @@ def daily_overview(actor):
         if not current['can_view_summary']:
             raise PermissionError('Không có quyền xem quân số trong ngày.')
         units, mapping = _directory(conn)
-        selected = [unit for unit in mapping if current['can_view_all'] or mapping[unit] == current['branch_id']]
+        selected = _scope(current, units, mapping)
         return _read_summary(conn, units, mapping, selected, day, 'day', day, day + timedelta(days=1), None)
 
 
@@ -357,23 +478,25 @@ def _read_summary(conn, units, mapping, selected, day, period, start, end, user_
         report.update(total=sum(counts.values()), absent=sum(counts.values()) - counts['present'])
     reported = {(r['unit_id'], r['day']) for r in reports}
     direct_counts = _direct_counts(conn)
+    points = [i for i in selected if _is_report_point(i, units, mapping, direct_counts)]
     unreported = [dict(unit_id=i, unit_name=units[i]['name'], day=page_start+timedelta(days=n))
-                  for n in range((page_end-page_start).days) for i in selected if direct_counts.get(i, 0) > 0
-                  and (page_start+timedelta(days=n)) <= today() and (i, page_start+timedelta(days=n)) not in reported]
+                  for n in range((page_end-page_start).days) for i in points
+                  if (page_start+timedelta(days=n)) <= today() and (i, page_start+timedelta(days=n)) not in reported]
     absences = [e for e in entries if e['status'] != 'present' and (user_id is None or e['user_id'] == user_id)]
     for row in reports + absences + unreported:
         row['branch_id'] = mapping.get(row['unit_id'])
     as_of = today()
     elapsed_days = max(0, (min(end - timedelta(days=1), as_of) - start).days + 1)
-    required_units = {i for i in selected if direct_counts.get(i, 0) > 0}
+    required_units = set(points)
     expected_count = elapsed_days * len(required_units) + sum(
         row['unit_id'] not in required_units and row['day'] <= as_of for row in all_reports
     )
+    tops = sorted({mapping[u] for u in selected}, key=lambda t: (units[t]['sort_order'], units[t]['name'], t))
     return dict(day=day, period=period, start=start, end=end-timedelta(days=1), page=page,
                 detail_start=page_start, detail_end=page_end-timedelta(days=1),
                 has_previous=page > 1, has_next=page_end < end,
                 reported_count=len(all_reports), expected_count=expected_count,
-                units=[_unit_row(i, units, mapping, direct_counts) for i in selected],
-                groups=[dict(id=i,name=units[i]['name'],unit_ids=[u for u in selected if mapping.get(u)==i])
-                        for i in UNIT_IDS if any(mapping.get(u)==i for u in selected)],
+                units=[_unit_row(i, units, mapping, direct_counts) for i in points],
+                groups=[dict(id=t, name=units[t]['name'], unit_ids=[u for u in points if mapping[u] == t])
+                        for t in tops],
                 reports=reports, absences=absences, unreported=unreported)

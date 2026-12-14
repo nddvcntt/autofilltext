@@ -19,10 +19,13 @@ from . import auth
 from .store import report_editable
 
 STATUSES = {
-    "present": "Có mặt", "leave": "Nghỉ phép", "sick": "Ốm",
-    "duty": "Công tác", "study": "Đi học", "unexplained": "Không lý do",
+    "present": "Có mặt", "waiting": "Nghỉ chờ", "maternity": "Nghỉ thai sản",
+    "leave": "Nghỉ phép", "sick": "Ốm", "duty": "Công tác", "study": "Đi học",
 }
-COUNTS = ("total", "present", "absent", "leave", "sick", "duty", "study", "unexplained")
+# Historical statuses kept for display only; they no longer appear in reports.
+LEGACY_STATUSES = {"unexplained": "Không lý do"}
+STATUS_LABELS = {**STATUSES, **LEGACY_STATUSES}
+COUNTS = ("total", "present", "absent", "waiting", "maternity", "leave", "sick", "duty", "study")
 ROOT = Path(__file__).parent
 
 
@@ -63,6 +66,7 @@ def summary_context(data, person=""):
             rows.append(dict(report or {}, unit_id=unit["id"],
                              unit_name=report.get("unit_name", unit["name"]) if report else unit["name"],
                              branch_id=unit.get("branch_id", unit["id"]), parent_id=unit.get("parent_id"),
+                             roster_size=unit.get("roster_size", 0),
                              requires_report=required, reported=report is not None, future=cursor > local_today()))
         grouped = []
         for branch in branches:
@@ -175,7 +179,8 @@ def create_app(store=None, settings=None, shared_settings=None, mail_client=None
         values = {"request": request, "actor": None, "csrf_token": auth.csrf_token(request),
                   "sso_ready": app.state.sso_ready,
                   "shared_login": app.state.shared_login,
-                  "statuses": STATUSES, "title": "Báo quân số"}
+                  "statuses": STATUSES, "status_labels": STATUS_LABELS,
+                  "legacy_statuses": tuple(LEGACY_STATUSES), "title": "Báo quân số"}
         values.update(context or {})
         values.update(app.state.ui_context)
         return templates.TemplateResponse(request=request, name=name, context=values, status_code=status)
@@ -363,6 +368,7 @@ def create_app(store=None, settings=None, shared_settings=None, mail_client=None
                         "directory": store.directory(actor), "selected_day": selected.isoformat(),
                         "selected_month": month or selected.strftime("%Y-%m"), "range_start": start or selected.isoformat(),
                         "range_end": end or selected.isoformat(), "period": period,
+                        "selected_unit_name": next((u["name"] for u in data["units"] if str(u["id"]) == str(unit_id)), ""),
                         "period_label": {"day": "Trong ngày", "week": "Trong tuần", "month": "Trong tháng", "range": "Khoảng thời gian"}[period],
                         "unit_id": unit_id, "person": person})
         context.update({"page_number": page, "has_previous": data.get("has_previous", False), "has_next": data.get("has_next", False)})

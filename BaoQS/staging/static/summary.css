@@ -1,5 +1,26 @@
 /* The summary exposes branch totals first;
 native disclosures retain keyboard and no-JS use. */
+
+/* Day form for institute/department accounts (structure mirrors the legacy
+QuanSoTrongNgay form; the app's own palette is kept). */
+.summary-workspace .institute-day-table thead tr:first-child th {
+  top: 0;
+}
+
+.summary-workspace .institute-day-table thead tr:nth-child(2) th {
+  /* Sits under row 1: 12px*2 padding + .8rem * 1.5 line-height + 1px border. */
+  top: calc(25px + 1.2rem);
+}
+
+.summary-workspace .institute-day-table th[scope="colgroup"] {
+  text-align: center;
+}
+
+.summary-workspace .absence-grid .absence-names {
+  white-space: normal;
+  line-height: 1.6;
+  min-width: 110px;
+}
 .summary-workspace .workspace-heading h1 {
   font-size: 1.8rem;
 }
@@ -161,7 +182,7 @@ native disclosures retain keyboard and no-JS use. */
 }
 
 .summary-workspace .workspace-table .unit-cell {
-  min-width: 250px;
+  min-width: 150px;
 }
 
 .summary-workspace .workspace-table caption {

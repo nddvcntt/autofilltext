@@ -1,0 +1,146 @@
+# Kiểm chứng bản test 26/11/2026
+
+Image đã phát hành vượt qua 17 kiểm thử bằng pytest trên máy chủ Linux với PostgreSQL 16 tạm thời. Bộ kiểm thử gồm phiên và CSRF, cập nhật báo cáo, phân quyền theo đơn vị, lịch sử chuyển đơn vị, kiểm tra quyền SQL theo cột và luồng chọn vai trò.
+
+Kiểm tra qua HTTPS từ ngoài máy chủ đạt cho cả năm vai trò. Tài khoản đơn vị nhận 403 ở tổng hợp. Cán bộ Tham mưu thường nhận 403 khi báo cho Ban Giám đốc. Trợ lý và Ban Giám đốc mở được biểu mẫu đó. Admin xem được tổng hợp. Microsoft Edge đã mở trang chọn vai trò, vào tổng hợp bằng vai trò trợ lý, gửi biểu mẫu Ban Giám đốc và nhận URL xác nhận saved=1.
+
+Đối chiếu endpoint đăng nhập đang hoạt động của maillocal và gb thấy cả hai trả 302 đến sso.elego.vn, scope openid profile và PKCE S256. Hai client có callback riêng theo host. Chưa thử OIDC bằng tài khoản thật của BaoQS vì chưa có đăng ký client.
+
+Đã xác nhận lỗi mixed content của bản cũ (URL CSS/JS http ở trang https). Bản mới dùng đường dẫn cùng origin. Edge kiểm tra trang chọn vai trò, báo cáo và tổng hợp ở 320, 390, 768, 1024, 1440, 1920 px, không tràn ngang toàn trang. Lưu báo cáo thử Ban Giám đốc thành công. Bộ kiểm thử local đạt 14 ca, 3 ca PostgreSQL bỏ qua do thiếu DSN local.
+
+32 kiểm thử đạt trên PostgreSQL 16 tạm. Thử qua HTTPS bằng 7 tài khoản mẫu, hai phòng cùng viện không xem chéo hoặc xem cấp trên; viện mẹ xem được hai phòng và bị từ chối ở viện khác; tham mưu và giám đốc xem toàn bộ; admin kỹ thuật không xem báo cáo. Giao diện MVC cũ đã render cục bộ bằng DLL gốc và dữ liệu tổng hợp.
+
+49 kiểm thử đạt trên PostgreSQL 16 cách ly. Máy chủ dùng database maillocal, role baoqs_web không thể đọc password_hash hoặc cập nhật public.users. Trang HTTPS trả 200, người chưa đăng nhập truy cập tổng hợp được chuyển về login, tài khoản thử không tồn tại bị MailLocal từ chối. Truy vấn chỉ đọc theo bốn phạm vi phòng, viện chuyên ngành, Tham mưu và Ban Giám đốc trên danh bạ thật đạt. Chưa đăng nhập thành công bằng mật khẩu thật của cán bộ.
+
+27/11/2026: 49 kiểm thử đạt trên PostgreSQL 16 tạm. Edge kiểm tra trang đăng nhập triển khai ở chiều rộng 360, 1024, 1440 px và chức năng hiện/ẩn mật khẩu. Các màn hình sau đăng nhập dùng dữ liệu kiểm thử để đối chiếu hiển thị.
+
+54 kiểm thử đạt trên PostgreSQL 16 cách ly. Mục /today đã triển khai, yêu cầu đăng nhập và từ chối tham số lịch sử. Kiểm tra danh bạ cho thấy username được yêu cầu chưa khớp chính xác.
+
+55 kiểm thử đạt, gồm cấp/thu hồi quyền tối cao. Kiểm tra quyền hiệu lực trên máy chủ xác nhận xem toàn viện, quản lý ngày lễ và báo cho đủ 90 đơn vị đang hoạt động.
+
+27/11/2026 — Đã đăng nhập thành công vào cổng Elego bằng tài khoản thử được chỉ định. Kiểm tra chỉ đọc trên server test xác nhận đúng một tài khoản hoạt động trùng username và quyền can_view_summary=true. Endpoint SSO của MailLocal và Giao ban trả 302 tới Elego, lần lượt dùng mail-web và gb-web với callback riêng, scope openid profile và PKCE S256. Container baoqs-shared thiếu cả bốn biến BAOQS_SSO_*, /healthz báo sso_ready=false, /summary trả 303 sang /login và endpoint khởi tạo OIDC trả 404.
+
+Bản sửa so khớp username từ UserInfo sau xác minh token và subject. Chạy toàn bộ pytest staging trên server test với PostgreSQL 16 cô lập đạt 78 ca, một cảnh báo deprecation của Starlette. Các ca OIDC dùng nhà cung cấp giả lập. Luồng thật từ Elego về /summary còn chờ cấu hình client BaoQS và triển khai.
+
+27/11/2026 — Sau kích hoạt, kiểm tra bằng trình duyệt từ trang đăng nhập Elego và bấm ô Báo quân số đã lưu. /Go/baoqs trả 302, BaoQS khởi tạo OIDC, Elego chuyển về callback đã đăng ký, /summary trả 200 và hiển thị Tổng hợp quân số toàn viện. Username của phiên khớp tài khoản thử được chỉ định. Tải lại trang trả 200.
+
+27/11/2026 — Giao diện navy dùng logo Viện trùng SHA256 với tệp của Lịch công tác. Kiểm tra giao diện tổng hợp với dữ liệu giả lập trên 1366×768 và 1920×1080: trang không tràn ngang; bộ lọc và nhóm đơn vị dùng được bằng bàn phím. Đã bỏ chú thích hướng dẫn trên màn tổng hợp.
+Bộ pytest chạy trên PostgreSQL 16 cách ly đạt 81 ca, có kiểm tra gửi mới, sửa báo cáo sau hạn và ngoại lệ admin. Sau triển khai đã đối chiếu hash của tám tệp và kiểm tra /healthz cùng đường chuyển hướng SSO.
+10/12/2026 — Rà soát toàn bộ UI/UX (26 view, 2 layout, css/dashboard.css) theo yêu cầu: giao diện sạch nhất, thu nhỏ khoảng cách dòng, tối ưu nội dung hiển thị (plan: "UI pass 2").
+
+Phát hiện và đã sửa:
+- Nút submit hỏng trên 5 trang (QuanSoTrongNgay, NghiPhep, VangMat, ToanVien, KhongBaoQuanSo): gọi `onclick="return Validate()"` nhưng hàm không được định nghĩa → ReferenceError chặn gửi form. Đã gỡ onclick ở 5 view đó; 4 view còn lại (BaoQuanSo, BQSThuTruong, CongTac, RaNgoai) tự định nghĩa Validate nên giữ nguyên.
+- Rác giao diện: `admin-lte/` (30 tệp, không view nào tham chiếu) — chỉ báo cáo, chưa xoá chờ người dùng quyết định.
+- Không đồng bộ theme: `.btn-primary` (xanh Bootstrap 3), `tr.info` (nền #d9edf7), `h1` không có luật CSS, `.form-inline` thô — đã bổ sung token trong dashboard.css.
+- Khoảng cách dòng: body line-height 1.55→1.45; padding ô bảng 13px→9px; form-group 20px→14px; padding .main 42/48/64→32/40/48; h2 mb 22→14; h3 mt 34→20; sidebar padding 30/18/24→24/16/20; link menu 10px→8px; input 44→42px; nút 42→40px.
+- Chuẩn hoá bảng: bọc `<thead>/<tbody>` cho toàn bộ bảng, bỏ 2 hàng trống `<tr><td colspan="10">` (QuanSoTrongNgay, ToanVien), hàng tổng dùng `class="info"`, bỏ 3 thẻ `<hr/>` thừa (CongTac, NghiPhep, RaNgoai), thêm tiêu đề h3 cho 3 danh sách đã đăng ký, bảng lịch sử và các bảng dữ liệu bọc `.table-responsive`.
+- Nội dung: sửa "Quấn số"→"Quân số"; "Back to List"→"Quay lại danh sách"; trang Error tiếng Việt kèm nút về trang chính; tiêu đề trang Login; nút "Đăng nhập bằng SSO" sau đăng xuất; bỏ script chết (Edit/Delete rỗng) ở NgayLe; bỏ inline style ở Home/Login (chuyển sang class `.intro`, `.login-panel`).
+- Điều hướng: thêm active state cho menu trong cả 2 layout (CSS đã có luật sẵn nhưng chưa được set); bỏ `<h5></h5>` rỗng (đặt nhãn "Tài khoản").
+- Script: jQuery 1.11.0 từ Google CDN → bản local `Scripts/jquery-2.1.3.min.js` (đúng yêu cầu tài nguyên cùng origin trong spec); script jQuery+Bootstrap chuyển lên `<head>` để các view con dùng validate trước; bỏ tham chiếu `jquery-1.10.2.min.js` không tồn tại (404) ở NgayLe Create/Edit.
+
+Checks run:
+- Script Python kiểm tra cân bằng thẻ (div/table/thead/tbody/tr) trên toàn bộ 26 view: tất cả cân bằng (2 ca ban đầu bị báo FAIL là do script cắt Razor không đúng — đếm lại trực tiếp xác nhận cân bằng, ví dụ QuanSoTrongNgay: div 8/8, table 2/2, thead 2/2, tbody 2/2, tr 8/8).
+- Grep xác nhận không còn `style=` trong Views; `onclick="return Validate()"` chỉ còn ở 4 view có định nghĩa hàm.
+
+Limitations: môi trường không có MSBuild/dotnet (bản ghi cũ) nên không compile được Razor và không chụp screenshot trình duyệt; cần người vận hành mở nhanh 2–3 trang trên máy test (Quân số trong ngày, Đăng ký nghỉ phép, Thống kê đi làm) để xác nhận nút bấm hoạt động và menu active.
+
+# Verification
+
+## Checks run
+
+- `impeccable detect --json` returned `[]` for the current project.
+- Repository search found no remaining generic dashboard copy in `Views/`.
+- Reviewed changed Razor views for balanced layout/form/table wrappers.
+
+## Limitations
+
+The repository has no solution/project file or available MSBuild command in this environment, so server-side Razor compilation and browser screenshots could not be run here.
+
+30/11/2026 — Pytest staging đạt 83 ca, bỏ qua 9 ca PostgreSQL vì thiếu DSN test cô lập. Image được build từ commit 0fe31700, chạy thử bằng user không đặc quyền và xác nhận đọc được danh bạ MailLocal. Sau triển khai đã kiểm tra container healthy, HTTPS /healthz báo sso_ready=true, endpoint SSO trả 307 tới Elego và hash tài nguyên summary-period.js khớp mã nguồn. Các tệp trong gói offline đều qua SHA256SUMS. Chưa kiểm thử callback bằng tài khoản thật trong lần triển khai này.
+
+1/12/2026 — Triển khai BaoQS trên máy chủ maillocal (192.168.0.224), tên miền baoqs.vienkhcnqs.bqp. Dùng chung database maillocal qua role baoqs_web (không đọc được password_hash, không sửa public.users); schema baoqs gồm 8 bảng cùng grants trên public.users và public.units (971 người, 96 đơn vị). Image baoqs-web:sso-202612011113 build offline từ maillocal-app:0.1.0, thêm Jinja2/MarkupSafe và nạp hai CA tin cậy vào certifi: wildcard front-proxy *.vienkhcnqs.bqp và chứng chỉ tự ký của SSO (CN=sso.vienkhcnqs.bqp, hết hạn 30/10/2031). Thêm bản ghi DNS và server block front-proxy, đều có backup timestamped, nginx -t đạt.
+
+Client baoqs-web đăng ký trong console quản trị SSO (sso.vienkhcnqs.bqp, trang /Oidc/Clients): authorization_code, bắt buộc client secret và PKCE, redirect URI https://baoqs.vienkhcnqs.bqp/api/auth/sso/callback, post-logout redirect https://baoqs.vienkhcnqs.bqp/ và /login. Ứng dụng mở cả route /auth/callback và /api/auth/sso/callback (cùng endpoint) nên BAOQS_SSO_CALLBACK_URL dùng đường đã đăng ký, không cần sửa client.
+
+Kiểm chứng trên máy chủ: container deploy-web-1 healthy, /healthz báo sso_ready=true; /auth/login và /api/auth/sso/login trả 307 tới authorize của SSO với đúng redirect_uri đã đăng ký, scope openid profile, PKCE S256. Gọi authorize từ ngoài (chưa có phiên) trả 303 về /Account/Login, không còn /home/error invalid_request. Gọi token endpoint bằng mã giả từ trong container trả 400 invalid_grant (không phải bad_client), xác nhận client_id và secret hợp lệ. TLS từ container tới SSO với verify=True đạt (discovery 200). HTTPS công khai https://baoqs.vienkhcnqs.bqp/healthz trả 200.
+
+Hạn chế: chưa xác nhận đăng nhập end-to-end bằng tài khoản thật từ phía triển khai — console quản trị SSO từ chối yêu cầu đăng nhập HTTP từ máy ngoài (cùng một tài khoản, trình duyệt nội mạng vào được, máy triển khai không; client do người vận hành đăng ký tay qua trình duyệt). Chờ kiểm tra bằng trình duyệt: mở https://baoqs.vienkhcnqs.bqp/, đăng nhập SSO và xác nhận trang tổng hợp.
+
+1/12/2026 — Model phân quyền theo viện/ban (design-20261201-phan-quyen-vien): 94/94 kiểm thử pytest đạt trên PostgreSQL cách ly ở .224 (container tạm, gói test offline), gồm 2 ca mới: đơn vị legacy đã khóa (24) vẫn gộp về viện mới cùng tên (382), và tài khoản chưa gán đơn vị bị từ chối với thông báo rõ. Xác minh quyền trên danh bạ thật (971 tài khoản, 96 đơn vị) bằng `store._actor` trong image mới: `admin`(104), `hoandm`(797), `vcnttdt.dond`(265) xem toàn viện; `lamlh`(781, unit_leader 371) và BGD(368) xem toàn viện với report=[đơn vị mình]; `vcnttdt.quyendt`(826) và `vcnttdt.admin`(229) phạm vi 380, `hungnc`(817) phạm vi 67, đều report=[đơn vị mình]. Phát hiện 23 tài khoản hoạt động ngoài cây 255: 15 trong các đơn vị legacy đã khóa (24/259/262/263/265) — đã sửa để gộp đúng về viện mới (24→382, 259→380, 262→386, 263→384, 265→388); 8 tài khoản `unit_id=NULL` (gdvkhcnqs, pgdkh.vkhcnqs, pgddt.vkhcnqs, vvlshmt.manhnt.bt, pgdhckt.vkhcnqs, pgdct.vkhcnqs, vcnnd.thanhnth, pqlkhcn) bị chặn ở tầng đăng nhập — muốn dùng phải gán đơn vị trong danh bạ MailLocal. Sau sửa: 971 active, chỉ còn 8 ngoài cây (đều NULL). /healthz `sso_ready=true` (trong container lẫn HTTPS công khai), /auth/login 307 với redirect_uri đã đăng ký.
+
+Hạn chế lần này: chưa đăng nhập end-to-end bằng tài khoản thật — chờ người vận hành kiểm tra trình duyệt với 3–4 tài khoản (thành viên viện, admin, vcnttdt.dond, thủ trưởng Tham mưu).
+
+1/12/2026 — Review fresh-context (một reviewer độc lập đọc design/plan/store.py/test và chạy lại `store.py` thật trên mock psycopg, phủ cả các ca edge: đơn vị lồng trong legacy đã khóa, phòng con của BGD, forged actor, lọc top-unit của viện khác). Kết luận: **không có lỗ hổng nâng quyền** — mọi entry point tái sinh actor sống từ DB, `_subtree` chặn chu trình, lọc top-unit của viện khác bị từ chối trước khi mở rộng phạm vi, forged actor vô hiệu. Đã bổ sung 2 ca test lock-down (đơn vị 444 lồng trong legacy 24 đã khóa; tài khoản không đơn vị bị từ chối trên cả đường SSO `bind_identity`/`bind_oidc_username`) và xác minh cấu trúc 368 (phòng con 369/370 hiện 0 người, 6 thành viên trực thuộc 368). Sau bổ sung: 94/94 kiểm thử đạt trên PostgreSQL cách ly ở .224; `store.py` không đổi nên không cần build/deploy lại.
+
+1/12/2026 — Form "quân số trong ngày" kiểu hệ thống cũ cho tài khoản viện/ban (design-20261201-form-quan-so-vien-ban): 99/99 kiểm thử pytest đạt trên PostgreSQL cách ly ở .224 (94 cũ + 5 mới: roster_size trong context, form mới /summary cho tài khoản cấp đơn vị, tài khoản toàn viện giữ layout cũ, người báo + phòng chưa báo, form mới /today). Không đổi schema, không đổi phân quyền, không đổi luồng báo cáo. Sau triển khai: container deploy-web-1 healthy, /healthz `sso_ready=true` (cả trong container :8100 lẫn HTTPS công khai), /auth/login 307 với redirect_uri đã đăng ký, SHA256 của 5 tệp đổi (store.py, app.py, summary.html, today.html, summary.css) trong image `baoqs-web:form-20261201-1701` khớp mã nguồn.
+
+Hạn chế lần này: chưa đăng nhập end-to-end bằng tài khoản thật để nhìn form mới — chờ người vận hành kiểm tra trình duyệt với `vcnttdt.quyendt` (phải thấy form phẳng của Viện CNTT-ĐT: mỗi phòng một dòng, cột "Người báo", hàng tổng tên viện, "Quản số vắng chi tiết"), `admin` (layout toàn viện không đổi), và nếu được `lamlh` (không đổi).
+
+2/12/2026 — Sửa lỗi không vào được sau SSO ("Dịch vụ tạm thời chưa sẵn sàng"): bằng chứng từ log deploy-web-1 — 12 lỗi `ImmatureSignatureError: The token is not yet valid (iat)` trong khoảng 07:30–08:32 VN (00:30–01:32 UTC) ngày 2/12, số 0 ngày 1/12 — khớp đúng "tối qua vào được, sáng nay không".
+
+Nguyên nhân gốc (bản chính xác sau khi đối chiếu với cơ chế đồng bộ sẵn có): .224 **ĐÃ có** "poor-man NTP" — cron `/etc/cron.d/sync_clock` chạy `/usr/local/bin/sync_clock.sh` mỗi 30 phút (cài từ 26/11), set đồng hồ theo header Date của SSO (.246) **chỉ khi lệch > 5 giây**; nó chạy đều không lỗi (log `/var/log/sync_clock.log`, có entry mỗi 30 phút). Lỗi thật là **vết khớp sai dung sai giữa hai thành phần**: sync chịu đựng lệch tới 5s (không step khi ≤ 5s), trong khi `jwt.decode` trong `auth.py` không có `leeway` -> dung sai 0s. Vết chết = lệch 1–5s theo hướng SSO nhanh hơn: đăng nhập hỏng nhưng sync (đúng thiết kế) không can thiệp. Log sync xác nhận đúng chuỗi sự kiện: ngày 1/12 delta 0..-2s (.224 NHIỀU giờ hơn SSO -> `iat` ở quá khứ -> đăng nhập OK); 2/12 00:00–07:00 delta -2..-3s (vẫn OK); 07:30 delta **+1s** (đồng hồ hai máy "cắt nhau", SSO nhanh hơn) -> bắt đầu lỗi; 08:00/08:30 +2s -> vẫn lỗi, luôn dưới ngưỡng 5s.
+
+Phát hiện bổ sung (forensic): script thiết kế 26/11 (`/home/cds/ntp_setup.sh`) ghi rõ "Leeway=120s (đã deploy) là lưới an toàn" — thiết kế luôn định có lưới an toàn leeway phủ ngưỡng 5s của sync, nhưng leeway **chưa bao giờ có mặt** trong code .224 đã deploy: `auth.py` trước sự cố (backup `auth.py.bak-20261202-pre-leeway`) và cả các image `sso-202612011113` / `perm-20261201-1533` / `form-20261201-1701` đều không có leeway (đã kiểm tra trong từng image) — lưới an toàn bị thiếu từ bản production đầu 1/12.
+
+Sửa: khôi phục đúng thiết kế đã ghi — thêm `leeway=120` vào `jwt.decode` (120s = 24 lần ngưỡng step 5s của sync). TDD: 2 test trong `tests/test_oidc_provider.py` — token `iat` nhanh hơn 30 giây PHẢI được chấp nhận (RED: đúng lỗi `ImmatureSignatureError` ở `auth.py:194`, leeway=0, giống hệt lỗi production), token `iat` nhanh hơn 180 giây PHẢI bị từ chối (khóa biên ngoài leeway 120s). RED: 1 failed, 100 passed. GREEN: 101/101 đạt trên PostgreSQL cách ly ở .224. (Bước trung gian: ban đầu deploy leeway=60 ở image `clockfix-20261202-0840`; sau khi đọc `ntp_setup.sh` thấy thiết kế ghi 120s nên chỉnh về 120 cho khớp tài liệu thiết kế.)
+
+Sau triển khai image cuối `baoqs-web:leeway120-20261202-0850`: container deploy-web-1 healthy, /healthz `sso_ready=true` (cả trong container :8100 lẫn HTTPS công khai), /auth/login 307 với redirect_uri đã đăng ký, SHA256 của `auth.py` (`690da78b0d78d517378b2a8cb446df4e14b338064b071a8b3a4c44ba42c5bde1`) trong image khớp mã nguồn, xác nhận `leeway=120` có mặt trong image đang chạy. Không đổi schema, không đổi phân quyền. Backup: `auth.py.bak-20261202-pre-leeway` (bản gốc không leeway, SHA-256 `806de6c16ae94580c60488d7cde72fded64a2077e522ca1e62ce1d7265540268`), `auth.py.bak-20261202-leeway60` (trung gian), `.env.bak-20261202-leeway120-0850`.
+
+Xác nhận cuối: người vận hành đã đăng nhập SSO thành công từ trình duyệt sau khi deploy `leeway120-20261202-0850` (sáng 2/12/2026) — sự cố đăng nhập khép lại. Về đồng hồ: poor-man NTP (cron 30 phút, ngưỡng 5s, có sẵn từ 26/11) giữ lệch trong ~5s và leeway=120 phủ với biên 24 lần — không cần hành động gì thêm về đồng hồ.
+
+2/12/2026 — Xác minh form mới: người vận hành đã nhìn form "quân số trong ngày" mới từ trình duyệt. Phản hồi giao diện: (1) form không hiển thị "số lượng đơn vị trực tiếp"; (2) thực tế mỗi phòng/ban của viện và BGD chỉ có một đầu mối báo quân số. Đang làm rõ yêu cầu trước khi đổi form (đúng quy trình: thiết kế lại trước khi code).
+
+2/12/2026 — Chụp màn hình hiển thị của 10 viện/ban (đăng nhập SSO bằng tài khoản đầu mối của từng đơn vị), lưu tại `C:\Users\Pc-One\AppData\Local\Temp\opencode\shots\` (10 bộ .png + .html). Kết quả: 8 đơn vị hiển thị form phẳng đúng thiết kế; 2 tài khoản (bgd.anhvt, lamlh) là tài khoản toàn viện nên hiển thị tổng hợp toàn viện — đúng mô hình quyền, không phải lỗi. Phát hiện: `btc.admin`, `duannn`, `dungnt` không có trong `public.users` nên bị 403 ở callback dù SSO xác thực thành công; màn hình 02 (Ban Tài chính) chụp bằng `btc.qltb` — cần người vận hành quyết định có thêm 3 tài khoản còn thiếu vào danh mục không.
+
+11/12/2026 — Bộ lý do nghỉ mới (nghỉ chờ, nghỉ thai sản, nghỉ phép, ốm, công tác) cho cả MVC và staging, cùng sửa lỗi nghiệp vụ/hiển thị còn lại (plan: "Bộ lý do nghỉ mới + fix lỗi + backtest + redeploy (11/12/2026)").
+
+Staging — backtest trên server .224 bằng `staging/server_test.py` (standalone, không cần pytest — môi trường không có wheel pytest): chạy trong image `baoqs-web` với PostgreSQL 16-alpine tạm thời, kết quả **26/26 PASS**:
+- store (PostgreSQL thật): lưu báo cáo `waiting`/`maternity` (revision tăng); từ chối mã lý do cũ `study` (ValueError); roster hiển thị đúng trạng thái mới; lịch sử và tổng hợp ngày có cột `waiting`/`maternity`; bản ghi lịch sử `study` vẫn tính vào tổng vắng, chi tiết vắng giữ nguyên lý do gốc.
+- UI (TestClient): /healthz ok; form /report có đủ 5 lý do mới và không còn "Đi học"/"Không lý do"; /today có 5 cột mới (Nghỉ chờ, Thai sản, Phép, Ốm, Công tác), không còn cột cũ; /summary hiện cột "Lý do lịch sử" và hiển thị đúng "Cán bộ mẫu (Đi học)" khi có dòng legacy.
+- Bản test repository: `tests/test_ui.py` thêm `test_new_reason_set_offered_and_shown` và `test_historical_reasons_stay_truthful_in_details` (dùng đơn vị 430 — đơn vị 259 có `requires_report=False` nên bị bỏ khỏi `day.rows` khi chưa có báo cáo); `test_store.py` thêm `test_new_reason_statuses_and_historical_entries`. Pytest đầy đủ không chạy được offline (giới hạn được ghi nhận).
+
+MVC (không có LocalDB/sqlcmd/dotnet — biên dịch bằng `csc.exe` Framework64 v4.0.30319, refs từ `bin/` + framework):
+- Biên dịch toàn bộ `App_Data/LegacySource` + `App_Code` → `BaoQS.test.dll` (181248 bytes, EXIT 0), thêm `System.ComponentModel.DataAnnotations.dll`.
+- Surface diff với `bin/BaoQS.dll` gốc: NEW chỉ là các controller Institute* (từ App_Code, chưa từng có trong DLL cũ); DEL là stub chết `Delete(string, NgayLe)`; `NgayLeController.Delete(DateTime)` nay có `[HttpPost]`.
+- Reflection: `BaoQuanSo` có `NghiCho`/`ThaiSan`; enum `VangMat+eLydo` kết thúc `...,NghiCho,ThaiSan`; `viewBQS`, `viewQuanSoTrongNgay`, `viewToanVien` đều có cả hai properties.
+- Giới hạn: không chạy được runtime DB của MVC; T-SQL đã rà soát thủ công, script schema tại `App_Data/schema_20261211.sql` (idempotent). Người vận hành xác nhận (11/12): bản MVC cũ không còn được chạy ở đâu, chỉ lưu mã nguồn — không cần áp schema ở bất kỳ nơi nào; hệ thống phục vụ trên .224 chỉ dùng PostgreSQL `maillocal` dùng chung với MailLocal/Giao ban.
+
+Sửa lỗi đã xác minh bằng biên dịch/so surface:
+- NgayLe: Xóa bằng POST form + confirm, `[HttpPost]` cho action thật, bỏ stub POST chết (giải phóng ambiguity).
+- Thêm confirm cho 3 form Xóa: CongTac, NghiPhep, RaNgoai.
+- Xoá thư mục rác `admin-lte/` (30 tệp, không view nào tham chiếu — được đề xuất từ bản 10/12).
+- 3 view placeholder (DiLam, LamViecPhong, LichLamViec) chuyển thành trạng thái trống tiếng Việt lịch sự.
+- InstituteSummary: Reports SELECT không còn DiHoc/KhongLyDo → view đổi sang 7 cột (CoMat, VangMat, NghiCho, ThaiSan, Phep, Om, CongTac), `reasons[]` theo mã 0..6; nếu không sửa sẽ crash runtime.
+- QuanSoTrongNgay: bảng chính 5 cột mới; lưới chi tiết 7 cột (5 mới + "Đi học (lịch sử)" + "Không lý do (lịch sử)") với switch padding khớp số cột mới.
+
+Deploy staging lên .224 — bằng chứng:
+- Image `baoqs-web:reasons-20261211-0805` build offline từ `~/baoqs/buildctx` (Dockerfile.baoqs, base `maillocal-app:0.1.0`); SHA-256 trong image: `app.py` `cb4ab9e8c52d1503af188f985f98c1cc2817f1b6be8b9147075f2c6eee7a1c39`, `store.py` `56f25abb7858f241d6e7fbe663c3380fc286c260f0a7d9ac048f54d1e75daea7` — khớp mã nguồn (HASH MATCH).
+- Migration `baoqs.entries` trong một transaction: `entries_status_check` thay bằng `CHECK (status = ANY (ARRAY['present','waiting','maternity','leave','sick','duty','study','unexplained']::text[]))`; bảng có 0 dòng nên an toàn.
+- `deploy-web-1` recreate trên image mới, healthy (lần thử 3); /healthz `{"status":"ok","sso_ready":true}`; /login trả 200 kèm form đăng nhập và cookie CSRF (chế độ shared: 303 về / xảy ra khi POST form thành công — đúng thiết kế).
+
+11/12/2026 — Theo phản hồi người dùng: bỏ nhãn "Mã đơn vị" dưới tên đơn vị trên giao diện (không giải quyết gì mà tốn diện tích) và thu hẹp độ rộng cột đơn vị.
+- Template: xoá `<small>Mã đơn vị {{ row.unit_id }}</small>` ở 7 vị trí (today.html ×3, summary.html ×4 — gồm cả dòng "· Trực thuộc {{ row.parent_id }}"); bộ lọc chọn đơn vị giữ nguyên dạng "Tên (mã)" vì mã ở đó giúp phân biệt các phòng cùng tên.
+- CSS: thu hẹp cột `.unit-cell` — workspace.css `min-width 190→140px, max-width 285→220px`; summary.css `min-width 250→150px`; app.css `min-width 190→140px`.
+- Test: `tests/test_ui.py` đổi assertion dựa trên mã đơn vị sang tên đơn vị (dùng đếm xuất hiện để giữ kiểm tra phạm vi: tên phòng trong phạm vi hiện ở cả selector và dòng kết quả, phòng ngoài phạm vi chỉ ở selector); `server_test.py` thêm 3 ca "không hiển thị mã đơn vị" cho /report, /today, /summary.
+- Backtest trên server .224: **30/30 PASS** (26 cũ + 3 ca mới).
+- Deploy image `baoqs-web:ui-20261211-1054`: `deploy-web-1` healthy, /healthz ok, /login 200; grep trong image xác nhận không còn nhãn "Mã đơn vị" ở templates; SHA-256 của 7 tệp (app.py, store.py, 2 template, 3 CSS) trong image khớp mã nguồn (HASH MATCH).
+
+11/12/2026 — Bản "Đi học + đầu mối báo cáo": (1) khôi phục lý do "Đi học" (mã `study` hợp lệ để báo cáo; "Không lý do" `unexplained` giữ ở chế độ chỉ hiển thị) và (2) tái cấu trúc đầu mối báo cáo: mỗi cơ quan (BGD 368, các đơn vị trực thuộc viện 255: 67, 23, 68, 63, 104, 105, 333, 64) chỉ nộp MỘT báo cáo cho toàn bộ cây đơn vị; chỉ các viện chuyên ngành (380, 382, 384, 386, 388, 390) mới tách báo cáo theo phòng/ban. Bỏ toàn bộ văn bản "đơn vị trực tiếp".
+
+Logic (staging/store.py + app.py):
+- Hằng mới `SPECIALIZED_INSTITUTES = frozenset(LEGACY_MAP.values())` = {380, 382, 384, 386, 388, 390}.
+- `STATUSES` thêm `study`; `LEGACY_STATUSES` chỉ còn `unexplained`. CHECK constraint production (`entries_status_check`) đã cho phép cả `study` và `unexplained` nên **không cần migration**; xác nhận `baoqs.reports`/`baoqs.entries` production có **0 dòng** — tái cấu trúc không đụng dữ liệu lịch sử.
+- Quy tắc đầu mối (`_is_report_point`): top đơn vị không phải viện chuyên ngành = một đầu mối phủ toàn subtree (`_point_units`); viện chuyên ngành = bản thân viện chỉ khi có thành viên trực tiếp (tài khoản qltb, dữ liệu SSO — xử lý như thành viên thường) và mỗi phòng/ban là một đầu mối riêng; đơn vị con của cơ quan (371, 372…379, 369/370…) không bao giờ là đầu mối.
+- `_actor`: thành viên cơ quan (kể cả đơn vị con) nhận `report_units = [đầu mối của cơ quan]`; planner thêm BGD nếu BGD là đầu mối; superadmin nhận toàn bộ đầu mối. `directory()` chỉ còn liệt kê đầu mối; `_roster` của cơ quan phủ toàn subtree (cán bộ 371 nằm trong form của 67); `_read_summary` tính unreported/required_units/units/groups theo đầu mối.
+
+Kiểm chứng:
+- Logic thuần (stub psycopg, không DB): cấu trúc fixture và production — điểm đúng như thiết kế, `point_size(67)=41` production, phòng con cơ quan không phải điểm, phòng dưới viện là điểm, hằng số đúng.
+- Backtest trên server .224 (`staging/server_test.py`, PostgreSQL 16-alpine tạm thời, image `baoqs-web` chạy /tmp/baoqs_src): **34/34 PASS**, gồm các ca mới: từ chối `unexplained` (ValueError), lưu `study` (revision tăng), lịch sử + tổng hợp có cột `study`; UI form /report có "Đi học" và không còn "Không lý do"; /today có cột "Đi học"; /summary không còn "đơn vị trực tiếp"; chi tiết vắng hiển thị cả "Không lý do" (legacy) và "Đi học" (cột thường).
+- Test repository cập nhật đồng bộ: `tests/test_ui.py` (đủ nhãn "Đi học"; ca legacy chi tiết chuyển sang đơn vị 430 — đơn vị 259 có `requires_report=False` nên chưa từng render dòng trong lưới, một bug tiềm ẩn của ca cũ đã sửa); `staging/test_store.py` (REPORT_POINTS = {67, 368, 259, 999, 998, 380, 24, 444}; 259 inactive như production; 371 không còn tự báo — lưu báo cáo 371 bị PermissionError; cơ quan 67 bao phủ cả thành viên 371; superadmin/daily-overview theo bộ đầu mối). Pytest đầy đủ không chạy được offline (giới hạn đã ghi).
+- Xác minh trên **danh bạ thật** (one-off container `maillocal_maillocal_net` chạy `store._directory`/`_is_report_point` với image mới): **82 đầu mối báo cáo** — 10 cơ quan (67 roster=41 gộp 371 và 9 đơn vị con; 255=5 chỉ thành viên trực thuộc viện; 368=6; 23=20; 68=23; 63=23; 104=11; 105=7; 333=2; 64=13), 6 viện chuyên ngành (roster=1 — tài khoản qltb trực thuộc), ~66 phòng/ban. Các đơn vị con của cơ quan (371–379) không còn tự báo — đúng yêu cầu.
+- Quan sát (tồn tại trước bản này, không phải lỗi của bản): các đơn vị legacy trùng tên 24/259/262/263/265 (đã inactive trong danh bạ, gộp về viện mới theo `LEGACY_MAP`) vẫn hiển thị như các "phòng" riêng dưới các viện chuyên ngành vì còn vài thành viên — chờ người vận hành quyết định gộp vào báo cáo của viện hay giữ như hiện tại.
+
+Deploy staging lên .224 — bằng chứng:
+- Image `baoqs-web:study-reports-20261211-1329` build offline từ `~/baoqs/buildctx` (Dockerfile.baoqs, base `maillocal-app:0.1.0`). SHA-256 trong image (HASH MATCH với mã nguồn): `app.py` `94e2b31f91977c5697ca18fbb6127d1e129399cad249252b699fd0a7908089a2`, `store.py` `1ebb67fda585443c94122e933072d4305548cd327600d20d83a4828abebf3149`, `templates/today.html` `307e9415913db2a7d909bcbe1bc81b6146f8c4dfe910148961fef462696056c0`, `templates/summary.html` `d90255fb1478892796ea23022d4f67db8dca4f77044e26bdf45dff6cfbb9b4f9`, `templates/report.html` `7ecb28fa08b9fa81373a473fc050acef0e7cb508776f246175e6325205ff71ac`.
+- `deploy-web-1` recreate trên image mới, healthy (lần thử 3); /healthz ok; /login trả 200.
+- Grep trong image: "Đi học" có mặt (today ×3, summary ×4, report ×1); "đơn vị trực tiếp" và "Mã đơn vị" không còn.

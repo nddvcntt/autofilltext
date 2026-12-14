@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS baoqs.entries (
     user_id integer NOT NULL,
     name text NOT NULL,
     username text NOT NULL,
-    status text NOT NULL CHECK(status IN ('present','leave','sick','duty','study','unexplained')),
+    status text NOT NULL CHECK(status IN ('present','waiting','maternity','leave','sick','duty','study','unexplained')),
     PRIMARY KEY (unit_id, day, user_id),
     UNIQUE (day, user_id),
     FOREIGN KEY (unit_id, day) REFERENCES baoqs.reports(unit_id, day) ON DELETE CASCADE

@@ -295,8 +295,8 @@ body[data-theme="dark"] .workspace {
 }
 
 .workspace .workspace-table .unit-cell {
-  min-width: 190px;
-  max-width: 285px;
+  min-width: 140px;
+  max-width: 220px;
 }
 
 .workspace .workspace-table .date-cell {

@@ -78,6 +78,23 @@ def test_signed_nonce_must_match_browser_flow(provider):
     assert not any(request.url.path == "/connect/userinfo" for request in calls)
 
 
+def test_token_from_clock_running_slightly_ahead_is_accepted(provider):
+    client, claims, userinfo, calls = provider
+    claims["iat"] = int(time.time()) + 30
+    principal = client.callback("synthetic-code", "synthetic-verifier", "synthetic-nonce")
+    assert principal.subject == claims["sub"]
+    assert principal.username.casefold() == userinfo["preferred_username"].casefold()
+
+
+def test_token_far_ahead_of_clock_is_still_rejected(provider):
+    client, claims, userinfo, calls = provider
+    # Must exceed the leeway (120s) to be rejected; 120s would sit exactly on
+    # the boundary and be accepted.
+    claims["iat"] = int(time.time()) + 180
+    with pytest.raises(jwt.exceptions.ImmatureSignatureError):
+        client.callback("synthetic-code", "synthetic-verifier", "synthetic-nonce")
+
+
 def test_missing_username_is_rejected(provider):
     client, claims, userinfo, calls = provider
     userinfo.pop("preferred_username")

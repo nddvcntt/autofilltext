@@ -192,7 +192,8 @@ class OIDCClient:
         if not key:
             raise HTTPException(401, "Unknown SSO signing key")
         claims = jwt.decode(token, jwt.algorithms.RSAAlgorithm.from_jwk(json.dumps(key)), algorithms=["RS256"],
-            audience=self.settings.client_id, issuer=self.settings.authority, options={"require": ["exp", "iat", "iss", "sub", "nonce"]})
+            audience=self.settings.client_id, issuer=self.settings.authority, options={"require": ["exp", "iat", "iss", "sub", "nonce"]},
+            leeway=120)
         if not hmac.compare_digest(str(claims.get("nonce", "")), nonce):
             raise HTTPException(401, "SSO nonce mismatch")
         if claims.get("azp", self.settings.client_id) != self.settings.client_id or (

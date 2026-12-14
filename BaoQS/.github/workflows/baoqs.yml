@@ -1,0 +1,21 @@
+name: BaoQS staging tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      pg:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r staging/requirements.txt pytest
+      - run: python -m pytest -q staging
+        env:
+          BAOQS_TEST_DATABASE_URL: postgresql://postgres:fixture-only@localhost:5432/postgres
