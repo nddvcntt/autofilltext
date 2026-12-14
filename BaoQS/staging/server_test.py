@@ -160,6 +160,16 @@ def part1_store(app_dsn, role):
           overridden["carried_count"] == 0 and all(r["status"] == "present" for r in overridden["roster"]),
           overridden)
 
+    # Direct-institute functional account duplicating a sub-unit member is excluded from counts and roster.
+    with psycopg.connect(app_dsn) as conn:
+        conn.execute("INSERT INTO public.users(id,username,full_name,unit_id,role) VALUES(99,'dup_admin','Nested',382,'admin')")
+        units, mapping = store._directory(conn)
+        counts = store._direct_counts(conn, units, mapping)
+        roster_382 = store._roster(conn, 382, units, mapping)
+    check("store: tài khoản trực tiếp viện trùng tên với phòng con bị loại khỏi quân số",
+          counts.get(382, 0) == 0 and [r["user_id"] for r in roster_382] == [11],
+          dict(counts=counts, roster_382=roster_382))
+
 
 # --------------------------------------------------------------------------
 # Part 2: UI routes with a synthetic store (same as tests/test_ui.py)

@@ -539,3 +539,46 @@ def test_absence_location_date_range_and_multiday_carryover(database, monkeypatc
     assert overview3['carried_reports'] == [] and overview3['absences'] == []
 
 
+def test_direct_institute_duplicate_names_excluded_from_counts_and_roster():
+    import unicodedata
+    units = {
+        255: dict(id=255, code='255', name='Viện', parent_id=None, is_active=True, sort_order=0),
+        63: dict(id=63, code='63', name='Phòng HCKT', parent_id=255, is_active=True, sort_order=10),
+        259: dict(id=259, code='259', name='Viện CNTT-ĐT', parent_id=255, is_active=True, sort_order=20),
+        501: dict(id=501, code='501', name='Phòng Nghiên cứu', parent_id=259, is_active=True, sort_order=21),
+    }
+    mapping = {255: 255, 63: 63, 259: 259, 501: 259}
+    nfd_name = unicodedata.normalize('NFD', 'Nguyễn Cảnh Hùng')
+    users = [
+        dict(id=1, username='vcnttdt.hungnc', full_name='Nguyễn Cảnh Hùng', unit_id=501),
+        dict(id=2, username='vcnttdt.admin', full_name=nfd_name.upper(), unit_id=259),
+        dict(id=3, username='cntt.extra1', full_name='Thái Văn Quốc Sỹ', unit_id=259),
+        dict(id=4, username='cntt.extra2', full_name='Thái Văn Quốc Sỹ', unit_id=259),
+        dict(id=5, username='hckt.tien', full_name='Trần Tân Tiến', unit_id=63),
+        dict(id=6, username='cntt.tien', full_name='Trần Tân Tiến', unit_id=259),
+    ]
+
+    class FakeConn:
+        def execute(self, *args, **kwargs):
+            class Result:
+                def fetchall(self_inner):
+                    return list(users)
+            return Result()
+
+    filtered = store._active_roster_users(FakeConn(), units, mapping)
+    assert [u['id'] for u in filtered] == [1, 3, 5, 6]
+    counts = store._direct_counts(FakeConn(), units, mapping)
+    assert counts[259] == 2 and counts[501] == 1 and counts[63] == 1
+    assert store._is_report_point(259, units, mapping, counts)
+
+    # When only duplicate direct accounts remain in 259, 259 stops being a report point.
+    users[:] = [users[0], users[1]]
+    counts_only_dup = store._direct_counts(FakeConn(), units, mapping)
+    assert 259 not in counts_only_dup
+    assert not store._is_report_point(259, units, mapping, counts_only_dup)
+    assert store._roster(FakeConn(), 501, units, mapping) == [
+        dict(user_id=1, username='vcnttdt.hungnc', name='Nguyễn Cảnh Hùng')
+    ]
+
+
+

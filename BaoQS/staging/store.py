@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import re
+import unicodedata
 from collections import Counter
 from calendar import monthrange
 from datetime import date, datetime, timedelta
@@ -151,7 +152,48 @@ def _scope(actor, units, mapping):
     return sorted((i for i in mapping if mapping[i] == actor['top_unit_id']), key=lambda i: _unit_key(units, mapping, i))
 
 
-def _direct_counts(conn):
+def _norm_name(name):
+    return ' '.join(unicodedata.normalize('NFC', name or '').strip().casefold().split())
+
+
+def _active_roster_users(conn, units, mapping):
+    """Active non-admin users counted in attendance rosters.
+
+    Excludes accounts attached directly to a specialized institute (or its
+    folded legacy duplicate unit) when the same person already has an active
+    account in a sub-unit (room/ban) of that same institute, and deduplicates
+    repeated direct-institute accounts for the same person.
+    """
+    rows = conn.execute(
+        "SELECT id,username,full_name,unit_id FROM public.users WHERE is_active AND username<>'admin' ORDER BY full_name,id"
+    ).fetchall()
+    institutes = _specialized_institutes(units)
+    sub_names = {}
+    for r in rows:
+        uid = r['unit_id']
+        top = mapping.get(uid)
+        if top in institutes and uid != top and not _is_legacy_unit(uid, units):
+            nkey = _norm_name(r['full_name'])
+            if nkey:
+                sub_names.setdefault(top, set()).add(nkey)
+    seen_direct = set()
+    result = []
+    for r in rows:
+        uid = r['unit_id']
+        top = mapping.get(uid)
+        if top in institutes and (uid == top or _is_legacy_unit(uid, units)):
+            nkey = _norm_name(r['full_name'])
+            if nkey and (nkey in sub_names.get(top, ()) or (top, nkey) in seen_direct):
+                continue
+            if nkey:
+                seen_direct.add((top, nkey))
+        result.append(r)
+    return result
+
+
+def _direct_counts(conn, units=None, mapping=None):
+    if units is not None and mapping is not None:
+        return dict(Counter(r['unit_id'] for r in _active_roster_users(conn, units, mapping)))
     return {r['unit_id']: r['count'] for r in conn.execute(
         "SELECT unit_id,count(*) AS count FROM public.users WHERE is_active AND username<>'admin' GROUP BY unit_id").fetchall()}
 
@@ -233,14 +275,14 @@ def _actor(conn, user_id):
     institute_wide = (superadmin or top == BGD_UNIT
                       or (user['role'] == 'unit_leader' and unit == THAM_MUOU_COMMAND_UNIT))
     planner = top == THAM_MUOU_UNIT and user['username'] == os.getenv('PLANNER_LOGIN', '')
-    counts = _direct_counts(conn)
+    counts = _direct_counts(conn, units, mapping)
     if superadmin:
         report_units = sorted((i for i in mapping if _is_report_point(i, units, mapping, counts)),
                               key=lambda i: (i != unit, _unit_key(units, mapping, i)))
     else:
         # Members of a co quan (and of its sub-units) file the co quan's single report.
         point = unit if _is_report_point(unit, units, mapping, counts) else top
-        report_units = [point]
+        report_units = [point] if _is_report_point(point, units, mapping, counts) else []
         if planner and point != BGD_UNIT and _is_report_point(BGD_UNIT, units, mapping, counts):
             report_units.append(BGD_UNIT)
     # Preserve direct unit membership; the institute-level top unit sets the read scope.
@@ -330,7 +372,7 @@ def directory(actor):
     with _connect() as conn:
         current = _actor(conn, actor['id'])
         units, mapping = _directory(conn)
-        counts = _direct_counts(conn)
+        counts = _direct_counts(conn, units, mapping)
         points = [i for i in _scope(current, units, mapping) if _is_report_point(i, units, mapping, counts)]
         return dict(units=[_unit_row(i, units, mapping, counts) for i in points],
                     report_units=[_unit_row(i, units, mapping, counts) for i in current['report_unit_ids'] if i in mapping])
@@ -353,7 +395,7 @@ def report_editable(actor, now=None):
 
 
 def _roster(conn, unit_id, units, mapping):
-    rows = conn.execute("SELECT id,username,full_name,unit_id FROM public.users WHERE is_active AND username<>'admin' ORDER BY full_name,id").fetchall()
+    rows = _active_roster_users(conn, units, mapping)
     # A co quan's roster covers its whole subtree; the modern institute covers
     # its direct members plus the legacy duplicate units; every other report
     # point (room/ban) covers its direct members only.
@@ -612,9 +654,7 @@ def _carried_for_page(conn, units, mapping, points, reported, page_start, page_e
     for p in points:
         for cu in _point_units(p, units, mapping):
             covered_to_point[cu] = p
-    users = conn.execute(
-        "SELECT id,username,full_name,unit_id FROM public.users WHERE is_active AND username<>'admin' ORDER BY full_name,id"
-    ).fetchall()
+    users = _active_roster_users(conn, units, mapping)
     all_user_ids = []
     for u in users:
         pt = covered_to_point.get(u['unit_id'])
@@ -716,7 +756,7 @@ def _read_summary(conn, units, mapping, selected, day, period, start, end, user_
         report.update({status: counts[status] for status in STATUSES})
         report.update(total=sum(counts.values()), absent=sum(counts.values()) - counts['present'])
     reported = {(r['unit_id'], r['day']) for r in reports}
-    direct_counts = _direct_counts(conn)
+    direct_counts = _direct_counts(conn, units, mapping)
     points = [i for i in selected if _is_report_point(i, units, mapping, direct_counts)]
     as_of = today()
     unreported = [dict(unit_id=i, unit_name=units[i]['name'], day=page_start+timedelta(days=n))
