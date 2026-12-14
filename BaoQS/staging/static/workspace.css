@@ -303,8 +303,10 @@ body[data-theme="dark"] .workspace {
 }
 
 .workspace .workspace-table .unit-cell {
+  width: 205px;
   min-width: 140px;
   max-width: 220px;
+  white-space: normal;
 }
 
 .workspace .workspace-table .date-cell {
@@ -336,7 +338,13 @@ body[data-theme="dark"] .workspace {
 }
 
 .workspace .workspace-table .sub-unit-row .unit-cell {
-  padding-left: 24px;
+  padding-left: 16px;
+}
+
+.carried-tag {
+  display: block;
+  color: var(--ws-muted);
+  font-size: .74rem;
 }
 
 .workspace .roster td:last-child {

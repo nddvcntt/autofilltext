@@ -84,3 +84,9 @@ Yêu cầu (người dùng xác nhận): (1) đưa lý do "Đi học" trở lạ
 2. Lưu trữ (`staging/store.py`): `save_report` xác thực và lưu địa điểm/khoảng ngày (mặc định `day..day` khi bỏ trống); `get_report` tự động điền sẵn người vắng nhiều ngày từ lần báo trước khi ngày hiện tại nằm trong `[absent_from, absent_to]` và chưa nộp báo cáo hôm nay.
 3. Giao diện & controller (`app.py`, `templates/{report,today,summary}.html`, `static/{app.js,workspace.css}`): thêm trường Địa điểm và Thời gian (Từ ngày – Đến ngày) trên `/report`, hiển thị địa điểm/thời gian trên `/today` và `/summary`.
 4. Kiểm thử & triển khai: bổ sung test trong `test_store.py`, `tests/test_ui.py`, `server_test.py`; push nhánh `codex/baoqs-test-20261214`, sao lưu & migration DB trên `maillocal_db`, build/backtest và cập nhật `baoqs-shared` trên server test.
+
+## Cột Đơn vị gọn, đổi thứ tự cột lý do & hiển thị vắng dài ngày trên /today, /summary (14/12/2026)
+1. `store.py`: đổi thứ tự `STATUSES`, thêm `_carried_for_page` và gọi trong `_read_summary` để tổng hợp `carried_reports` + `carried_absences` cho đầu mối chưa báo nhưng có người đang trong khoảng `absent_from <= day <= absent_to`.
+2. `app.py`: đổi thứ tự `STATUSES`/`COUNTS` (`duty, study, leave, sick, waiting, maternity`); đưa `carried_reports` vào `summary_context` (`has_carried=True`).
+3. Templates (`today.html`, `summary.html`, `report.html`) & CSS (`workspace.css`, `summary.css`): thu hẹp cột `Đơn vị`/`Đầu mối`, sắp xếp 6 cột lý do mới, hiển thị số liệu vắng mặc định ở đầu mối chưa báo và nhãn `Mặc định theo kỳ nghỉ` ở danh sách vắng.
+4. Kiểm thử & triển khai: cập nhật `test_store.py`, `tests/test_ui.py`, `server_test.py`; chạy `pytest`, push Git, backtest PostgreSQL 16 và redeploy lên server test.

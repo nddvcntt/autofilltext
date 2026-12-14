@@ -517,6 +517,15 @@ def test_absence_location_date_range_and_multiday_carryover(database, monkeypatc
     assert r2[1]['absent_from'] == '2026-11-27' and r2[1]['absent_to'] == '2026-11-30' and r2[1]['carried'] is True
     assert r2[2]['status'] == 'present' and r2[2]['location'] == '' and r2[2]['carried'] is False
 
+    # Unreported Day 2 still surfaces user 1 on daily_overview and summary.
+    overview2 = store.daily_overview(reporter)
+    assert overview2['carried_reports'] and overview2['carried_reports'][0]['unit_id'] == 999
+    assert overview2['carried_reports'][0]['absent'] == 1 and overview2['carried_reports'][0]['duty'] == 1
+    assert any(a['user_id'] == 1 and a['status'] == 'duty' and a['location'] == 'Hà Nội' and a['carried'] for a in overview2['absences'])
+    summary2 = store.summary(reporter)
+    assert summary2['carried_reports'] and summary2['carried_reports'][0]['duty'] == 1
+    assert any(a['user_id'] == 1 and a['carried'] for a in summary2['absences'])
+
     # Override user 1 back to present on Day 2 (early return) -> Day 3 no longer carries over.
     store.save_report(reporter, 999, [
         dict(user_id=1, status='present'),
@@ -526,5 +535,7 @@ def test_absence_location_date_range_and_multiday_carryover(database, monkeypatc
     day3 = store.get_report(reporter, 999)
     assert day3['carried_count'] == 0
     assert all(row['status'] == 'present' and not row['carried'] for row in day3['roster'])
+    overview3 = store.daily_overview(reporter)
+    assert overview3['carried_reports'] == [] and overview3['absences'] == []
 
 

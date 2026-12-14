@@ -147,6 +147,11 @@ def part1_store(app_dsn, role):
     check("store: tự động điền vắng nhiều ngày sang hôm sau",
           carried_report["carried_count"] == 1 and cr[1]["status"] == "duty" and cr[1]["location"] == "Đà Nẵng" and cr[1]["carried"] is True and cr[2]["status"] == "present",
           carried_report)
+    ov_carried = store.daily_overview(normal)
+    check("store: daily_overview hiện người vắng nhiều ngày khi đơn vị chưa báo",
+          any(r["unit_id"] == 999 and r["absent"] == 1 and r["duty"] == 1 for r in ov_carried["carried_reports"])
+          and any(a["user_id"] == 1 and a["carried"] and a["location"] == "Đà Nẵng" for a in ov_carried["absences"]),
+          ov_carried)
     store.save_report(normal, 999, [dict(user_id=1, status="present"), dict(user_id=2, status="present")], expected_revision=0)
     day_after = day_now + timedelta(days=2)
     store.now_vn = lambda: store.datetime(day_after.year, day_after.month, day_after.day, 7, 30, tzinfo=store.ZoneInfo("Asia/Ho_Chi_Minh"))
@@ -287,9 +292,10 @@ def part2_ui():
     fake.actor.update(unit_id=259, branch_id=259, can_view_all=False, can_view_summary=True, report_unit_ids=[259])
     today = client.get("/today")
     check("ui: /today 200", today.status_code == 200, today.status_code)
-    for label in ("Nghỉ chờ", "Thai sản", "Phép", "Ốm", "Công tác"):
+    for label in ("Công tác", "Đi học", "Phép", "Ốm", "Nghỉ chờ", "Thai sản"):
         check("ui: /today có cột '" + label + "'", label in today.text)
-    check("ui: /today có cột 'Đi học'", "Đi học" in today.text)
+    check("ui: /today đặt Công tác, Đi học trước Nghỉ chờ, Thai sản",
+          today.text.index("Công tác") < today.text.index("Đi học") < today.text.index("Nghỉ chờ") < today.text.index("Thai sản"))
     check("ui: /today không còn cột lý do lịch sử", "Không lý do" not in today.text)
     check("ui: /today không hiển thị mã đơn vị", "Mã đơn vị" not in today.text)
 

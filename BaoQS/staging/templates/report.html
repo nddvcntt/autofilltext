@@ -94,10 +94,10 @@
     {% if data.history %}
     <div class="table-scroll" role="region" aria-label="Lịch sử báo cáo quân số" tabindex="0">
       <table class="workspace-table history-table">
-        <thead><tr><th scope="col">Ngày</th><th scope="col">Người báo</th><th scope="col" class="number">Có mặt</th><th scope="col" class="number">Vắng</th><th scope="col" class="number">Nghỉ chờ</th><th scope="col" class="number">Thai sản</th><th scope="col" class="number">Phép</th><th scope="col" class="number">Ốm</th><th scope="col" class="number">Công tác</th><th scope="col" class="number">Đi học</th></tr></thead>
+        <thead><tr><th scope="col">Ngày</th><th scope="col">Người báo</th><th scope="col" class="number">Có mặt</th><th scope="col" class="number">Vắng</th><th scope="col" class="number">Công tác</th><th scope="col" class="number">Đi học</th><th scope="col" class="number">Phép</th><th scope="col" class="number">Ốm</th><th scope="col" class="number">Nghỉ chờ</th><th scope="col" class="number">Thai sản</th></tr></thead>
         <tbody>
           {% for row in data.history %}
-          <tr><td class="date-cell">{{ row.day }}</td><td>{{ row.reporter_name or row.reporter }}</td><td class="number">{{ row.present }}</td><td class="number">{{ row.absent }}</td><td class="number">{{ row.waiting }}</td><td class="number">{{ row.maternity }}</td><td class="number">{{ row.leave }}</td><td class="number">{{ row.sick }}</td><td class="number">{{ row.duty }}</td><td class="number">{{ row.study }}</td></tr>
+          <tr><td class="date-cell">{{ row.day }}</td><td>{{ row.reporter_name or row.reporter }}</td><td class="number">{{ row.present }}</td><td class="number">{{ row.absent }}</td><td class="number">{{ row.duty }}</td><td class="number">{{ row.study }}</td><td class="number">{{ row.leave }}</td><td class="number">{{ row.sick }}</td><td class="number">{{ row.waiting }}</td><td class="number">{{ row.maternity }}</td></tr>
           {% endfor %}
         </tbody>
       </table>

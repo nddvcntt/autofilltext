@@ -621,3 +621,48 @@ def test_today_whole_institute_rolls_up_root_without_tong_suffix(ui, monkeypatch
     assert '<tr class="branch-row"><th scope="row" class="unit-cell">Viện Công nghệ thông tin</th><td>1 / 2 đã báo</td><td class="number">7</td>' in response.text
 
 
+def test_reason_column_order_and_carried_absences_on_today(ui, monkeypatch):
+    client, store, settings = ui
+    sign_in(client, settings)
+    day = local_today()
+    units = [
+        dict(id=255, name="Viện Khoa học và Công nghệ quân sự", parent_id=None, branch_id=255, requires_report=True, roster_size=2),
+        dict(id=67, name="Phòng Tham mưu", parent_id=255, branch_id=67, requires_report=True, roster_size=3),
+    ]
+    groups = [
+        dict(id=255, name="Viện Khoa học và Công nghệ quân sự", unit_ids=[255]),
+        dict(id=67, name="Phòng Tham mưu", unit_ids=[67]),
+    ]
+    carried_reports = [dict(
+        unit_id=67, day=day, unit_name="Phòng Tham mưu", branch_id=67, carried=True,
+        total=0, present=0, absent=1, duty=0, study=0, leave=0, sick=0, waiting=0, maternity=1,
+    )]
+    absences = [dict(
+        unit_id=67, unit_name="Phòng Tham mưu", branch_id=67, day=day, user_id=21,
+        name="Nguyễn Thị Mai", username="maint", status="maternity", location="Nhà riêng",
+        absent_from=day - timedelta(days=5), absent_to=day + timedelta(days=30), carried=True,
+    )]
+    monkeypatch.setattr(store, "daily_overview", lambda actor: dict(
+        start=day, end=day, units=units, groups=groups, reports=[], carried_reports=carried_reports,
+        unreported=[], absences=absences,
+    ))
+    today_res = client.get("/today")
+    assert today_res.status_code == 200
+    expected_headers = (
+        '<th scope="col" class="number">Công tác</th>'
+        '<th scope="col" class="number">Đi học</th>'
+        '<th scope="col" class="number">Phép</th>'
+        '<th scope="col" class="number">Ốm</th>'
+        '<th scope="col" class="number">Nghỉ chờ</th>'
+        '<th scope="col" class="number">Thai sản</th>'
+    )
+    assert expected_headers in today_res.text
+    # Unreported unit 67 still shows 1 absent and 1 maternity from ongoing period.
+    assert '<th scope="row" class="unit-cell">Phòng Tham mưu</th><td><span class="workspace-status is-pending">Chưa báo</span></td><td class="number">3</td><td class="number">—</td><td class="number">1</td><td class="number">0</td><td class="number">0</td><td class="number">0</td><td class="number">0</td><td class="number">0</td><td class="number">1</td>' in today_res.text
+    assert "Nguyễn Thị Mai" in today_res.text and "Mặc định theo kỳ nghỉ" in today_res.text
+    summary_res = client.get("/summary")
+    assert summary_res.status_code == 200
+    assert expected_headers in summary_res.text
+
+
+

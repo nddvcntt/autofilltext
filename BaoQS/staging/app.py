@@ -19,13 +19,13 @@ from . import auth
 from .store import report_editable
 
 STATUSES = {
-    "present": "Có mặt", "waiting": "Nghỉ chờ", "maternity": "Nghỉ thai sản",
-    "leave": "Nghỉ phép", "sick": "Ốm", "duty": "Công tác", "study": "Đi học",
+    "present": "Có mặt", "duty": "Công tác", "study": "Đi học",
+    "leave": "Nghỉ phép", "sick": "Ốm", "waiting": "Nghỉ chờ", "maternity": "Nghỉ thai sản",
 }
 # Historical statuses kept for display only; they no longer appear in reports.
 LEGACY_STATUSES = {"unexplained": "Không lý do"}
 STATUS_LABELS = {**STATUSES, **LEGACY_STATUSES}
-COUNTS = ("total", "present", "absent", "waiting", "maternity", "leave", "sick", "duty", "study")
+COUNTS = ("total", "present", "absent", "duty", "study", "leave", "sick", "waiting", "maternity")
 ROOT = Path(__file__).parent
 
 
@@ -84,6 +84,7 @@ def summary_context(data, person=""):
     """Roll up direct reports once while retaining exact unit and branch membership."""
     units = data["units"]
     indexed = {(str(row["unit_id"]), row["day"]): row for row in data["reports"]}
+    carried_indexed = {(str(row["unit_id"]), row["day"]): row for row in data.get("carried_reports", [])}
     branches = data.get("groups") or [dict(id=unit["id"], name=unit["name"], unit_ids=[unit["id"]]) for unit in units]
     start, end = data["start"], data["end"]
     days = []
@@ -93,14 +94,17 @@ def summary_context(data, person=""):
         rows = []
         for unit in units:
             report = indexed.get((str(unit["id"]), cursor))
+            carried = None if report is not None else carried_indexed.get((str(unit["id"]), cursor))
             required = unit.get("requires_report", True)
-            if not required and report is None:
+            if not required and report is None and carried is None:
                 continue
-            rows.append(dict(report or {}, unit_id=unit["id"],
+            source = report or carried or {}
+            rows.append(dict(source, unit_id=unit["id"],
                              unit_name=report.get("unit_name", unit["name"]) if report else unit["name"],
                              branch_id=unit.get("branch_id", unit["id"]), parent_id=unit.get("parent_id"),
                              roster_size=unit.get("roster_size", 0),
-                             requires_report=required, reported=report is not None, future=cursor > local_today()))
+                             requires_report=required, reported=report is not None,
+                             has_carried=carried is not None, future=cursor > local_today()))
         grouped = []
         for branch in branches:
             identifiers = {str(identifier) for identifier in branch["unit_ids"]}

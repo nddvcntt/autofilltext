@@ -76,7 +76,7 @@ def _is_legacy_unit(unit_id, units):
             return False
         cursor = row['parent_id']
     return False
-STATUSES = ('present', 'waiting', 'maternity', 'leave', 'sick', 'duty', 'study')
+STATUSES = ('present', 'duty', 'study', 'leave', 'sick', 'waiting', 'maternity')
 # Historical statuses kept in the database for truthful display; they are no longer reportable.
 LEGACY_STATUSES = ('unexplained',)
 
@@ -602,6 +602,103 @@ def daily_overview(actor):
         return _read_summary(conn, units, mapping, selected, day, 'day', day, day + timedelta(days=1), None)
 
 
+def _carried_for_page(conn, units, mapping, points, reported, page_start, page_end, as_of):
+    """Build carried absence rows and unit rollups for unreported days within active ranges."""
+    last_day = min(page_end - timedelta(days=1), as_of)
+    if not points or last_day < page_start:
+        return [], []
+    point_members = {p: [] for p in points}
+    covered_to_point = {}
+    for p in points:
+        for cu in _point_units(p, units, mapping):
+            covered_to_point[cu] = p
+    users = conn.execute(
+        "SELECT id,username,full_name,unit_id FROM public.users WHERE is_active AND username<>'admin' ORDER BY full_name,id"
+    ).fetchall()
+    all_user_ids = []
+    for u in users:
+        pt = covered_to_point.get(u['unit_id'])
+        if pt is not None:
+            point_members[pt].append(u)
+            all_user_ids.append(u['id'])
+    if not all_user_ids:
+        return [], []
+    rows = conn.execute(
+        '''SELECT user_id, day, status, location, absent_from, absent_to FROM (
+               SELECT DISTINCT ON (user_id) user_id, day, status, location, absent_from, absent_to
+               FROM baoqs.entries
+               WHERE day < %s AND user_id = ANY(%s)
+               ORDER BY user_id, day DESC
+           ) AS before_page
+           UNION ALL
+           SELECT user_id, day, status, location, absent_from, absent_to
+           FROM baoqs.entries
+           WHERE day >= %s AND day < %s AND user_id = ANY(%s)
+           ORDER BY user_id, day ASC''',
+        (page_start, all_user_ids, page_start, page_end, all_user_ids),
+    ).fetchall()
+    by_user = {}
+    explicit = set()
+    for row in rows:
+        by_user.setdefault(row['user_id'], []).append(row)
+        if page_start <= row['day'] < page_end:
+            explicit.add((row['user_id'], row['day']))
+
+    carried_reports = []
+    carried_absences = []
+    day_cursor = page_start
+    while day_cursor <= last_day:
+        for pt in points:
+            if (pt, day_cursor) in reported:
+                continue
+            counts = Counter()
+            for member in point_members[pt]:
+                uid = member['id']
+                if (uid, day_cursor) in explicit:
+                    continue
+                prev = None
+                for candidate in by_user.get(uid, ()):
+                    if candidate['day'] < day_cursor:
+                        prev = candidate
+                    else:
+                        break
+                if (prev and prev['status'] in STATUSES and prev['status'] != 'present'
+                        and prev['absent_from'] is not None and prev['absent_to'] is not None
+                        and prev['absent_from'] <= day_cursor <= prev['absent_to']):
+                    counts[prev['status']] += 1
+                    carried_absences.append(dict(
+                        unit_id=pt,
+                        unit_name=units[pt]['name'],
+                        branch_id=mapping.get(pt),
+                        day=day_cursor,
+                        user_id=uid,
+                        name=member['full_name'],
+                        username=member['username'],
+                        status=prev['status'],
+                        location=prev.get('location') or '',
+                        absent_from=prev['absent_from'],
+                        absent_to=prev['absent_to'],
+                        carried=True,
+                    ))
+            if counts:
+                summary_row = dict(
+                    unit_id=pt,
+                    day=day_cursor,
+                    unit_name=units[pt]['name'],
+                    branch_id=mapping.get(pt),
+                    carried=True,
+                    total=0,
+                    present=0,
+                    absent=sum(counts.values()),
+                )
+                for status in STATUSES:
+                    if status != 'present':
+                        summary_row[status] = counts[status]
+                carried_reports.append(summary_row)
+        day_cursor += timedelta(days=1)
+    return carried_reports, carried_absences
+
+
 def _read_summary(conn, units, mapping, selected, day, period, start, end, user_id, page=1):
     all_reports = conn.execute('SELECT * FROM baoqs.reports WHERE day>=%s AND day<%s AND unit_id=ANY(%s) ORDER BY day,unit_id', (start, end, selected)).fetchall()
     if not 1 <= page <= ((end - start).days + 30) // 31:
@@ -621,13 +718,18 @@ def _read_summary(conn, units, mapping, selected, day, period, start, end, user_
     reported = {(r['unit_id'], r['day']) for r in reports}
     direct_counts = _direct_counts(conn)
     points = [i for i in selected if _is_report_point(i, units, mapping, direct_counts)]
+    as_of = today()
     unreported = [dict(unit_id=i, unit_name=units[i]['name'], day=page_start+timedelta(days=n))
                   for n in range((page_end-page_start).days) for i in points
-                  if (page_start+timedelta(days=n)) <= today() and (i, page_start+timedelta(days=n)) not in reported]
+                  if (page_start+timedelta(days=n)) <= as_of and (i, page_start+timedelta(days=n)) not in reported]
     absences = [e for e in entries if e['status'] != 'present' and (user_id is None or e['user_id'] == user_id)]
     for row in reports + absences + unreported:
         row['branch_id'] = mapping.get(row['unit_id'])
-    as_of = today()
+    carried_reports, carried_absences = _carried_for_page(conn, units, mapping, points, reported, page_start, page_end, as_of)
+    if user_id is not None:
+        carried_absences = [row for row in carried_absences if row['user_id'] == user_id]
+    absences.extend(carried_absences)
+    absences.sort(key=lambda row: (row['day'], row['unit_id'], row['name'], row['user_id']))
     elapsed_days = max(0, (min(end - timedelta(days=1), as_of) - start).days + 1)
     required_units = set(points)
     expected_count = elapsed_days * len(required_units) + sum(
@@ -641,4 +743,4 @@ def _read_summary(conn, units, mapping, selected, day, period, start, end, user_
                 units=[_unit_row(i, units, mapping, direct_counts) for i in points],
                 groups=[dict(id=t, name=units[t]['name'], unit_ids=[u for u in points if mapping[u] == t])
                         for t in tops],
-                reports=reports, absences=absences, unreported=unreported)
+                reports=reports, carried_reports=carried_reports, absences=absences, unreported=unreported)
