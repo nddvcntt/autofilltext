@@ -163,6 +163,7 @@ def part1_store(app_dsn, role):
     # Direct-institute functional account duplicating a sub-unit member is excluded from counts and roster.
     with psycopg.connect(app_dsn) as conn:
         conn.execute("INSERT INTO public.users(id,username,full_name,unit_id,role) VALUES(99,'dup_admin','Nested',382,'admin')")
+    with store._connect() as conn:
         units, mapping = store._directory(conn)
         counts = store._direct_counts(conn, units, mapping)
         roster_382 = store._roster(conn, 382, units, mapping)
