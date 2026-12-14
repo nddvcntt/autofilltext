@@ -32,8 +32,8 @@
     <header class="surface-heading"><div><h2 id="today-absences-heading">Cán bộ vắng hôm nay</h2></div><span class="surface-meta">{{ absences|map(attribute='user_id')|unique|list|length }} cán bộ</span></header>
     {% if absences %}
     <div class="table-scroll" role="region" aria-label="Cán bộ vắng và lý do trong ngày" tabindex="0">
-      <table class="workspace-table"><thead><tr><th scope="col">Đơn vị</th><th scope="col">Cán bộ</th><th scope="col">Lý do vắng</th></tr></thead>
-        <tbody>{% for row in absences %}<tr><td>{{ row.unit_name }}</td><td>{{ row.name }}</td><td>{{ status_labels.get(row.status, row.status) }}</td></tr>{% endfor %}</tbody>
+      <table class="workspace-table"><thead><tr><th scope="col">Đơn vị</th><th scope="col">Cán bộ</th><th scope="col">Lý do vắng</th><th scope="col">Địa điểm</th><th scope="col">Thời gian</th></tr></thead>
+        <tbody>{% for row in absences %}<tr><td>{{ row.unit_name }}</td><td>{{ row.name }}</td><td>{{ status_labels.get(row.status, row.status) }}</td><td>{{ row.location or '—' }}</td><td class="date-cell">{{ format_absence_period(row) }}</td></tr>{% endfor %}</tbody>
       </table>
     </div>
     {% else %}<div class="workspace-empty"><p>Chưa có cán bộ vắng trong các báo cáo đã gửi hôm nay.</p></div>{% endif %}
@@ -77,7 +77,7 @@
             {% if unit_absences %}
             <tr><td class="unit-cell">{{ row.unit_name }}</td>
               {% for key in ['waiting','maternity','leave','sick','duty','study'] %}
-              <td class="absence-names">{{ unit_absences|selectattr('status','equalto',key)|map(attribute='name')|join('; ') }}</td>{% endfor %}
+              <td class="absence-names">{% for a in unit_absences|selectattr('status','equalto',key) %}{{ a.name }}{% if a.location %} ({{ a.location }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</td>{% endfor %}
               {% if absences|selectattr('status','in',legacy_statuses)|list %}
               {% set legacy_absences = unit_absences|selectattr('status','in',legacy_statuses)|list %}
               <td class="absence-names">{% for a in legacy_absences %}{{ a.name }} ({{ status_labels[a.status] }}){% if not loop.last %}; {% endif %}{% endfor %}</td>{% endif %}</tr>

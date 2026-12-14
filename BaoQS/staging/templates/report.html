@@ -17,7 +17,7 @@
   </form>
   {% endif %}
 
-  <form action="/report" method="post" id="report-form" data-total="{{ data.roster|length }}" data-editable="{{ '1' if editable else '0' }}">
+  <form action="/report" method="post" id="report-form" data-total="{{ data.roster|length }}" data-editable="{{ '1' if editable else '0' }}" data-day="{{ data.day }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="unit_id" value="{{ data.unit_id }}">
     <input type="hidden" name="day" value="{{ data.day }}">
@@ -39,10 +39,11 @@
         </div>
         <p id="present-help" class="legacy-help">Quân số có mặt được tính từ tổng quân số và số người vắng.</p>
         <h2 id="absence-heading">Cán bộ vắng mặt</h2>
-        <p id="absence-help" class="legacy-help">Nhập số người vắng, sau đó chọn họ tên và lý do cho từng người.</p>
+        <p id="absence-help" class="legacy-help">Nhập số người vắng, chọn họ tên, lý do, địa điểm và thời gian (mặc định từ hôm nay đến hôm nay).</p>
+        {% if carried_count and not data.report %}<p class="legacy-notice" role="status">Đã tự động điền {{ carried_count }} cán bộ vắng theo khoảng thời gian từ báo cáo trước; anh/chị có thể chỉnh sửa trước khi lưu.</p>{% endif %}
         <div id="absence-error" class="legacy-validation" role="alert" hidden></div>
         <div id="divVangMat" class="table-scroll" role="region" aria-label="Danh sách cán bộ vắng mặt" tabindex="0">
-          <table id="tblVang" class="legacy-absence-table"><thead><tr><th scope="col">Họ tên</th><th scope="col">Lý do vắng</th></tr></thead><tbody id="absence-rows"></tbody></table>
+          <table id="tblVang" class="legacy-absence-table"><thead><tr><th scope="col">Họ tên</th><th scope="col">Lý do vắng</th><th scope="col">Địa điểm</th><th scope="col">Thời gian (Từ ngày – Đến ngày)</th></tr></thead><tbody id="absence-rows"></tbody></table>
         </div>
         <p id="no-absences" class="legacy-help" hidden>Toàn bộ cán bộ có mặt.</p>
       </section>
@@ -52,7 +53,7 @@
         <noscript><p class="legacy-help">Chọn trạng thái của từng cán bộ trong danh sách rồi lưu báo cáo.</p></noscript>
         <div class="table-scroll" role="region" aria-label="Danh sách cán bộ và trạng thái" tabindex="0">
           <table class="roster workspace-table">
-            <thead><tr><th scope="col">Cán bộ</th><th scope="col">Trạng thái trong ngày</th></tr></thead>
+            <thead><tr><th scope="col">Cán bộ</th><th scope="col">Trạng thái trong ngày</th><th scope="col">Địa điểm</th><th scope="col">Thời gian (Từ ngày – Đến ngày)</th></tr></thead>
             <tbody>
               {% for person in data.roster %}
               <tr><td><strong>{{ person.name }}</strong></td><td>
@@ -60,6 +61,17 @@
                 <select class="status-select" id="person-{{ loop.index }}" name="status_{{ person.user_id }}" data-person-name="{{ person.name }}" {% if not editable %}disabled{% endif %}>
                   {% for value,label in statuses.items() %}<option value="{{ value }}" {% if person.status==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
                 </select>
+              </td><td>
+                <label class="visually-hidden" for="location-{{ loop.index }}">Địa điểm của {{ person.name }}</label>
+                <input type="text" id="location-{{ loop.index }}" name="location_{{ person.user_id }}" value="{{ person.location or '' }}" maxlength="255" placeholder="Nhập địa điểm" {% if not editable %}disabled{% endif %}>
+              </td><td>
+                <div class="absence-dates">
+                  <label class="visually-hidden" for="from-{{ loop.index }}">Từ ngày của {{ person.name }}</label>
+                  <input type="date" id="from-{{ loop.index }}" name="absent_from_{{ person.user_id }}" value="{{ person.absent_from or data.day }}" {% if not editable %}disabled{% endif %}>
+                  <span aria-hidden="true">–</span>
+                  <label class="visually-hidden" for="to-{{ loop.index }}">Đến ngày của {{ person.name }}</label>
+                  <input type="date" id="to-{{ loop.index }}" name="absent_to_{{ person.user_id }}" value="{{ person.absent_to or data.day }}" {% if not editable %}disabled{% endif %}>
+                </div>
               </td></tr>
               {% endfor %}
             </tbody>

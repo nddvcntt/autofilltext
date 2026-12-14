@@ -366,10 +366,84 @@ def get_report(actor, unit_id, day=None):
     with _connect() as conn:
         _, units, mapping = _report_access(conn, actor, unit_id)
         report = conn.execute('SELECT * FROM baoqs.reports WHERE unit_id=%s AND day=%s', (unit_id, day)).fetchone()
-        entries = conn.execute('SELECT user_id,username,name,status FROM baoqs.entries WHERE unit_id=%s AND day=%s ORDER BY name,user_id', (unit_id, day)).fetchall()
-        statuses = {r['user_id']: r['status'] for r in entries}
-        roster = ([dict(r, status=statuses.get(r['user_id'], 'present')) for r in _roster(conn, unit_id, units, mapping)]
-                  if day == today() else entries)
+        entries = conn.execute(
+            'SELECT user_id,username,name,status,location,absent_from,absent_to '
+            'FROM baoqs.entries WHERE unit_id=%s AND day=%s ORDER BY name,user_id',
+            (unit_id, day),
+        ).fetchall()
+        by_user = {r['user_id']: r for r in entries}
+        if day == today():
+            roster_people = _roster(conn, unit_id, units, mapping)
+            carried_map = {}
+            if report is None and roster_people:
+                prior_rows = conn.execute(
+                    '''SELECT DISTINCT ON (user_id) user_id, status, location, absent_from, absent_to
+                       FROM baoqs.entries
+                       WHERE day < %s AND user_id = ANY(%s)
+                       ORDER BY user_id, day DESC''',
+                    (day, [r['user_id'] for r in roster_people]),
+                ).fetchall()
+                for row in prior_rows:
+                    if (row['status'] in STATUSES and row['status'] != 'present'
+                            and row['absent_from'] is not None and row['absent_to'] is not None
+                            and row['absent_from'] <= day <= row['absent_to']):
+                        carried_map[row['user_id']] = row
+            roster = []
+            for r in roster_people:
+                uid = r['user_id']
+                if report is not None:
+                    saved = by_user.get(uid)
+                    if saved and saved['status'] != 'present':
+                        a_from = saved['absent_from'] or day
+                        a_to = saved['absent_to'] or day
+                        roster.append(dict(
+                            r,
+                            status=saved['status'],
+                            location=saved.get('location') or '',
+                            absent_from=a_from.isoformat(),
+                            absent_to=a_to.isoformat(),
+                            carried=False,
+                        ))
+                    else:
+                        roster.append(dict(
+                            r,
+                            status=saved['status'] if saved else 'present',
+                            location='',
+                            absent_from=day.isoformat(),
+                            absent_to=day.isoformat(),
+                            carried=False,
+                        ))
+                else:
+                    carried = carried_map.get(uid)
+                    if carried is not None:
+                        roster.append(dict(
+                            r,
+                            status=carried['status'],
+                            location=carried.get('location') or '',
+                            absent_from=carried['absent_from'].isoformat(),
+                            absent_to=carried['absent_to'].isoformat(),
+                            carried=True,
+                        ))
+                    else:
+                        roster.append(dict(
+                            r,
+                            status='present',
+                            location='',
+                            absent_from=day.isoformat(),
+                            absent_to=day.isoformat(),
+                            carried=False,
+                        ))
+        else:
+            roster = [
+                dict(
+                    r,
+                    location=r.get('location') or '',
+                    absent_from=r['absent_from'].isoformat() if r.get('absent_from') else day.isoformat(),
+                    absent_to=r['absent_to'].isoformat() if r.get('absent_to') else day.isoformat(),
+                    carried=False,
+                )
+                for r in entries
+            ]
         history = conn.execute('''SELECT r.*,count(e.user_id)::integer AS total,
             count(e.user_id) FILTER(WHERE e.status='present')::integer AS present,
             count(e.user_id) FILTER(WHERE e.status<>'present')::integer AS absent,
@@ -382,7 +456,29 @@ def get_report(actor, unit_id, day=None):
             count(e.user_id) FILTER(WHERE e.status='unexplained')::integer AS unexplained
             FROM baoqs.reports r LEFT JOIN baoqs.entries e USING(unit_id,day)
             WHERE r.unit_id=%s GROUP BY r.unit_id,r.day ORDER BY r.day DESC LIMIT 31''', (unit_id,)).fetchall()
-        return dict(unit_id=unit_id, unit_name=units[unit_id]['name'], day=day, roster=roster, report=report, history=history)
+        carried_count = sum(1 for item in roster if item.get('carried'))
+        return dict(unit_id=unit_id, unit_name=units[unit_id]['name'], day=day, roster=roster, report=report, history=history, carried_count=carried_count)
+
+
+def _normalize_absence_entry(entry, day):
+    """Validate and normalize location and date range for one report entry."""
+    if entry['status'] == 'present':
+        return '', None, None
+    loc = str(entry.get('location') or '').strip()
+    if len(loc) > 255:
+        raise ValueError('Địa điểm không được vượt quá 255 ký tự.')
+    raw_from = entry.get('absent_from')
+    raw_to = entry.get('absent_to')
+    try:
+        a_from = _day(raw_from) if raw_from not in (None, '') else day
+        a_to = _day(raw_to) if raw_to not in (None, '') else day
+    except (TypeError, ValueError) as exc:
+        raise ValueError('Khoảng thời gian vắng không hợp lệ.') from exc
+    if a_to < a_from:
+        raise ValueError('Ngày kết thúc không được nhỏ hơn ngày bắt đầu.')
+    if not (a_from <= day <= a_to):
+        raise ValueError('Thời gian vắng phải bao gồm ngày báo cáo.')
+    return loc, a_from, a_to
 
 
 def save_report(actor, unit_id, entries, day=None, expected_revision=None):
@@ -391,6 +487,9 @@ def save_report(actor, unit_id, entries, day=None, expected_revision=None):
         raise ValueError('Chỉ được cập nhật báo cáo trong ngày.')
     if not isinstance(entries, list) or any(not isinstance(e, dict) or type(e.get('user_id')) is not int or e.get('status') not in STATUSES for e in entries):
         raise ValueError('Danh sách cán bộ hoặc trạng thái không hợp lệ.')
+    normalized = {}
+    for entry in entries:
+        normalized[entry['user_id']] = (entry['status'], *_normalize_absence_entry(entry, day))
     try:
         with _connect() as conn:
             conn.execute('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE')
@@ -415,8 +514,12 @@ def save_report(actor, unit_id, entries, day=None, expected_revision=None):
             conn.execute('DELETE FROM baoqs.entries WHERE unit_id=%s AND day=%s', (unit_id, day))
             people = {r['user_id']: r for r in roster}
             with conn.cursor() as cursor:
-                cursor.executemany('INSERT INTO baoqs.entries(unit_id,day,user_id,name,username,status) VALUES(%s,%s,%s,%s,%s,%s)',
-                                   [(unit_id, day, e['user_id'], people[e['user_id']]['name'], people[e['user_id']]['username'], e['status']) for e in entries])
+                cursor.executemany(
+                    'INSERT INTO baoqs.entries(unit_id,day,user_id,name,username,status,location,absent_from,absent_to) '
+                    'VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+                    [(unit_id, day, e['user_id'], people[e['user_id']]['name'], people[e['user_id']]['username'],
+                      *normalized[e['user_id']]) for e in entries],
+                )
     except psycopg.errors.UniqueViolation:
         raise ValueError('Cán bộ đã có báo cáo tại đơn vị khác trong ngày. Đơn vị cũ cần cập nhật báo cáo.') from None
     except psycopg.errors.SerializationFailure:

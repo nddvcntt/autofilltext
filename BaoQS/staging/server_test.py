@@ -125,6 +125,36 @@ def part1_store(app_dsn, role):
     check("store: chi tiết vắng giữ nguyên lý do lịch sử",
           historic["absences"] and historic["absences"][0]["status"] == "study", historic["absences"])
 
+    # Location, default today..today dates, validation, and multi-day carry-over.
+    try:
+        store.save_report(normal, 999, [
+            dict(user_id=1, status="duty", location="Hà Nội", absent_from=store.today(), absent_to=store.today() - timedelta(days=1)),
+            dict(user_id=2, status="present"),
+        ], expected_revision=2)
+        check("store: từ chối khoảng thời gian kết thúc trước bắt đầu", False, "không có ngoại lệ")
+    except ValueError:
+        check("store: từ chối khoảng thời gian kết thúc trước bắt đầu", True)
+
+    day_now = store.today()
+    store.save_report(normal, 999, [
+        dict(user_id=1, status="duty", location="Đà Nẵng", absent_from=day_now, absent_to=day_now + timedelta(days=2)),
+        dict(user_id=2, status="sick"),
+    ], expected_revision=2)
+    next_day = day_now + timedelta(days=1)
+    store.now_vn = lambda: store.datetime(next_day.year, next_day.month, next_day.day, 7, 30, tzinfo=store.ZoneInfo("Asia/Ho_Chi_Minh"))
+    carried_report = store.get_report(normal, 999)
+    cr = {r["user_id"]: r for r in carried_report["roster"]}
+    check("store: tự động điền vắng nhiều ngày sang hôm sau",
+          carried_report["carried_count"] == 1 and cr[1]["status"] == "duty" and cr[1]["location"] == "Đà Nẵng" and cr[1]["carried"] is True and cr[2]["status"] == "present",
+          carried_report)
+    store.save_report(normal, 999, [dict(user_id=1, status="present"), dict(user_id=2, status="present")], expected_revision=0)
+    day_after = day_now + timedelta(days=2)
+    store.now_vn = lambda: store.datetime(day_after.year, day_after.month, day_after.day, 7, 30, tzinfo=store.ZoneInfo("Asia/Ho_Chi_Minh"))
+    overridden = store.get_report(normal, 999)
+    check("store: sửa về có mặt thì buổi sau không tự động điền nữa",
+          overridden["carried_count"] == 0 and all(r["status"] == "present" for r in overridden["roster"]),
+          overridden)
+
 
 # --------------------------------------------------------------------------
 # Part 2: UI routes with a synthetic store (same as tests/test_ui.py)
@@ -251,6 +281,7 @@ def part2_ui():
         check("ui: form báo cáo có lý do mới '" + label + "'", label in report.text)
     check("ui: form báo cáo không còn 'Không lý do'", "Không lý do" not in report.text)
     check("ui: form báo cáo không hiển thị mã đơn vị", "Mã đơn vị" not in report.text)
+    check("ui: form báo cáo có trường địa điểm và thời gian", "Địa điểm" in report.text and "Thời gian" in report.text and 'name="absent_from_11"' in report.text)
 
     # In-day table for a unit member shows the new reason columns.
     fake.actor.update(unit_id=259, branch_id=259, can_view_all=False, can_view_summary=True, report_unit_ids=[259])

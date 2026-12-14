@@ -549,3 +549,40 @@ def test_summary_invalid_period_inputs_rejected(ui, query):
     client, backend, settings = ui
     sign_in(client, settings)
     assert client.get("/summary?" + query).status_code == 400
+
+
+def test_report_form_has_location_and_date_range_and_validation(ui, monkeypatch):
+    client, store, settings = ui
+    sign_in(client, settings)
+    today = local_today()
+    recorded = []
+
+    def save_with_details(actor, unit_id, entries, day=None, expected_revision=None):
+        recorded.append(entries)
+
+    monkeypatch.setattr(store, "save_report", save_with_details)
+    page = client.get("/report")
+    assert page.status_code == 200
+    for marker in ("Địa điểm", "Thời gian", 'name="location_11"', 'name="absent_from_11"', 'name="absent_to_11"'):
+        assert marker in page.text
+
+    # Invalid range (to < from) returns 409 without calling store.save_report.
+    bad = form()
+    bad.update(location_11="Hà Nội", absent_from_11=today.isoformat(), absent_to_11=(today - timedelta(days=1)).isoformat())
+    res_bad = client.post("/report", data=bad, follow_redirects=False)
+    assert res_bad.status_code == 409 and "Ngày kết thúc" in res_bad.text
+    assert not recorded
+
+    # Blank dates default to today..today and location is preserved.
+    good = form()
+    good.update(status_11="duty", location_11="  Bệnh viện 108  ", absent_from_11="", absent_to_11="")
+    res_good = client.post("/report", data=good, follow_redirects=False)
+    assert res_good.status_code == 303
+    assert recorded == [[{
+        "user_id": 11,
+        "status": "duty",
+        "location": "Bệnh viện 108",
+        "absent_from": today,
+        "absent_to": today,
+    }]]
+

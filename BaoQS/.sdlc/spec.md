@@ -18,3 +18,9 @@ Quyền admin tối cao BaoQS gắn theo ID MailLocal trong baoqs.admins, cho ph
 
 ## UI system update
 Nền sáng ấm, chữ mực đậm, xanh lục quân đội làm màu nhận diện. Sidebar, form và bảng dùng token chung, responsive và hỗ trợ focus bằng bàn phím.
+
+## Địa điểm và thời gian vắng theo khoảng ngày (14/12/2026)
+- Bảng `baoqs.entries` lưu thêm `location` (text, mặc định `''`, tối đa 255 ký tự), `absent_from` (`date`) và `absent_to` (`date`) với ràng buộc `absent_to >= absent_from`; trạng thái `present` lưu `location = ''`, `absent_from = NULL`, `absent_to = NULL`.
+- Khi lưu báo cáo (`save_report`), khoảng thời gian vắng mặc định là `day..day` nếu bỏ trống và phải thỏa mãn `absent_from <= day <= absent_to`.
+- Khi mở `/report` cho ngày chưa nộp báo cáo (`report is None`), `get_report` tra bản ghi gần nhất trước `day` của từng cán bộ trong danh sách: nếu đang vắng (`status != 'present'`) và `absent_from <= day <= absent_to`, tự động điền sẵn trạng thái, địa điểm và khoảng ngày (`carried = True`); nếu ngày trước đó đã sửa về `present` hoặc hết hạn thì không tự động điền.
+- Hiển thị địa điểm và khoảng thời gian vắng trên màn `/today` và `/summary`.

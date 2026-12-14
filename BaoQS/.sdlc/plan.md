@@ -78,3 +78,9 @@ Yêu cầu (người dùng xác nhận): (1) đưa lý do "Đi học" trở lạ
 - Xác minh danh bạ thật (one-off container, image mới): **82 đầu mối** — 10 cơ quan (67=41 gộp 371 + 9 đơn vị con; 255=5; 368=6; 23=20; 68=23; 63=23; 104=11; 105=7; 333=2; 64=13), 6 viện chuyên ngành (roster=1), ~66 phòng/ban.
 - Quan sát mở (chờ quyết định người vận hành): các đơn vị legacy trùng tên 24/259/262/263/265 (đã inactive, gộp về viện mới) vẫn hiển thị như phòng riêng dưới viện vì còn vài thành viên — giữ hiện trạng, có thể gộp vào báo cáo của viện nếu cần.
 - Deploy: image `baoqs-web:study-reports-20261211-1329`, `deploy-web-1` healthy, /healthz ok, /login 200, 5 hash khớp (HASH MATCH), "Đi học" có mặt, "đơn vị trực tiếp"/"Mã đơn vị" không còn. Rollback: `BAOQS_IMAGE=baoqs-web:ui-20261211-1054` + `docker compose up -d` (không đổi schema).
+
+## Địa điểm, thời gian vắng và tự động điền theo khoảng ngày (14/12/2026)
+1. Schema (`staging/db.sql`): bổ sung cột `location`, `absent_from`, `absent_to`, ràng buộc `absent_to >= absent_from` và index `entries_user_day(user_id, day DESC)`.
+2. Lưu trữ (`staging/store.py`): `save_report` xác thực và lưu địa điểm/khoảng ngày (mặc định `day..day` khi bỏ trống); `get_report` tự động điền sẵn người vắng nhiều ngày từ lần báo trước khi ngày hiện tại nằm trong `[absent_from, absent_to]` và chưa nộp báo cáo hôm nay.
+3. Giao diện & controller (`app.py`, `templates/{report,today,summary}.html`, `static/{app.js,workspace.css}`): thêm trường Địa điểm và Thời gian (Từ ngày – Đến ngày) trên `/report`, hiển thị địa điểm/thời gian trên `/today` và `/summary`.
+4. Kiểm thử & triển khai: bổ sung test trong `test_store.py`, `tests/test_ui.py`, `server_test.py`; push nhánh `codex/baoqs-test-20261214`, sao lưu & migration DB trên `maillocal_db`, build/backtest và cập nhật `baoqs-shared` trên server test.

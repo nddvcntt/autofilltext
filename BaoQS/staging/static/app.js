@@ -68,12 +68,25 @@
   let validateEntry = () => true;
 
   if (enhanced) {
-    const people = selects.map(select => ({
-      id: select.name.slice('status_'.length),
-      name: select.dataset.personName,
-      status: select.value,
-      control: select,
-    }));
+    const reportDay = report.dataset.day || '';
+    const people = selects.map(select => {
+      const id = select.name.slice('status_'.length);
+      const locationControl = report.querySelector(`[name="location_${id}"]`);
+      const fromControl = report.querySelector(`[name="absent_from_${id}"]`);
+      const toControl = report.querySelector(`[name="absent_to_${id}"]`);
+      return {
+        id,
+        name: select.dataset.personName,
+        status: select.value,
+        location: locationControl ? locationControl.value : '',
+        absentFrom: (fromControl && fromControl.value) || reportDay,
+        absentTo: (toControl && toControl.value) || reportDay,
+        control: select,
+        locationControl,
+        fromControl,
+        toControl,
+      };
+    });
     const reasons = [...selects[0].options]
       .filter(option => option.value !== 'present')
       .map(option => ({ value: option.value, label: option.textContent }));
@@ -100,10 +113,18 @@
       rows.querySelectorAll('tr').forEach(row => {
         const person = row.querySelector('.absentee-person');
         const reason = row.querySelector('.absentee-reason');
-        person.setCustomValidity('');
-        reason.setCustomValidity('');
-        person.removeAttribute('aria-invalid');
-        reason.removeAttribute('aria-invalid');
+        const locationInput = row.querySelector('.absentee-location');
+        const fromInput = row.querySelector('.absentee-from');
+        const toInput = row.querySelector('.absentee-to');
+        [person, reason, locationInput, fromInput, toInput].forEach(el => {
+          el.setCustomValidity('');
+          el.removeAttribute('aria-invalid');
+        });
+        const fromVal = fromInput.value || reportDay;
+        const toVal = toInput.value || reportDay;
+        if (fromInput.value) toInput.min = fromInput.value;
+        const locVal = locationInput.value.trim();
+
         if (!person.value || !reason.value) {
           const control = !person.value ? person : reason;
           control.setCustomValidity('Chọn đầy đủ cán bộ và lý do vắng.');
@@ -113,15 +134,41 @@
           person.setCustomValidity('Cán bộ này đã có trong danh sách vắng.');
           person.setAttribute('aria-invalid', 'true');
           problem = problem || 'Mỗi cán bộ chỉ được chọn một lần trong danh sách vắng.';
+        } else if (locVal.length > 255) {
+          locationInput.setCustomValidity('Địa điểm không được vượt quá 255 ký tự.');
+          locationInput.setAttribute('aria-invalid', 'true');
+          problem = problem || 'Địa điểm không được vượt quá 255 ký tự.';
+        } else if (toVal && fromVal && toVal < fromVal) {
+          toInput.setCustomValidity('Ngày kết thúc không được nhỏ hơn ngày bắt đầu.');
+          toInput.setAttribute('aria-invalid', 'true');
+          problem = problem || 'Ngày kết thúc không được nhỏ hơn ngày bắt đầu.';
+        } else if (reportDay && ((fromVal && fromVal > reportDay) || (toVal && toVal < reportDay))) {
+          const bad = fromVal > reportDay ? fromInput : toInput;
+          bad.setCustomValidity('Thời gian vắng phải bao gồm ngày báo cáo.');
+          bad.setAttribute('aria-invalid', 'true');
+          problem = problem || 'Thời gian vắng phải bao gồm ngày báo cáo.';
         } else {
-          chosen.set(person.value, reason.value);
+          chosen.set(person.value, { status: reason.value, location: locVal, absentFrom: fromVal, absentTo: toVal });
         }
       });
       if (problem) {
         if (showError) message(problem);
         return false;
       }
-      people.forEach(person => { person.control.value = chosen.get(person.id) || 'present'; });
+      people.forEach(person => {
+        const entryData = chosen.get(person.id);
+        if (entryData) {
+          person.control.value = entryData.status;
+          if (person.locationControl) person.locationControl.value = entryData.location;
+          if (person.fromControl) person.fromControl.value = entryData.absentFrom;
+          if (person.toControl) person.toControl.value = entryData.absentTo;
+        } else {
+          person.control.value = 'present';
+          if (person.locationControl) person.locationControl.value = '';
+          if (person.fromControl) person.fromControl.value = '';
+          if (person.toControl) person.toControl.value = '';
+        }
+      });
       message('');
       update();
       return true;
@@ -139,6 +186,9 @@
       const row = document.createElement('tr');
       const personCell = document.createElement('td');
       const reasonCell = document.createElement('td');
+      const locationCell = document.createElement('td');
+      const periodCell = document.createElement('td');
+
       const person = document.createElement('select');
       person.className = 'absentee-person';
       person.id = `absentee-person-${index}`;
@@ -147,6 +197,7 @@
       person.setAttribute('aria-describedby', 'absence-error');
       person.appendChild(option('', 'Chọn cán bộ'));
       people.forEach(item => { person.appendChild(option(item.id, item.name)); });
+
       const reason = document.createElement('select');
       reason.className = 'absentee-reason';
       reason.id = `absentee-reason-${index}`;
@@ -155,15 +206,64 @@
       reason.setAttribute('aria-describedby', 'absence-error');
       reason.appendChild(option('', 'Chọn lý do'));
       reasons.forEach(item => { reason.appendChild(option(item.value, item.label)); });
+
+      const locationInput = document.createElement('input');
+      locationInput.type = 'text';
+      locationInput.className = 'absentee-location';
+      locationInput.id = `absentee-location-${index}`;
+      locationInput.maxLength = 255;
+      locationInput.placeholder = 'Nhập địa điểm (nếu có)';
+      locationInput.setAttribute('aria-label', `Địa điểm của cán bộ thứ ${index}`);
+      locationInput.setAttribute('aria-describedby', 'absence-error');
+
+      const datesWrap = document.createElement('div');
+      datesWrap.className = 'absence-dates';
+      const fromInput = document.createElement('input');
+      fromInput.type = 'date';
+      fromInput.className = 'absentee-from';
+      fromInput.id = `absentee-from-${index}`;
+      fromInput.setAttribute('aria-label', `Từ ngày của cán bộ thứ ${index}`);
+      fromInput.setAttribute('aria-describedby', 'absence-error');
+      const sep = document.createElement('span');
+      sep.setAttribute('aria-hidden', 'true');
+      sep.textContent = '–';
+      const toInput = document.createElement('input');
+      toInput.type = 'date';
+      toInput.className = 'absentee-to';
+      toInput.id = `absentee-to-${index}`;
+      toInput.setAttribute('aria-label', `Đến ngày của cán bộ thứ ${index}`);
+      toInput.setAttribute('aria-describedby', 'absence-error');
+
       if (initial) {
         person.value = initial.id;
         reason.value = initial.status;
+        locationInput.value = initial.location || '';
+        fromInput.value = initial.absentFrom || reportDay;
+        toInput.value = initial.absentTo || reportDay;
+      } else {
+        fromInput.value = reportDay;
+        toInput.value = reportDay;
       }
+      if (fromInput.value) toInput.min = fromInput.value;
+
       person.addEventListener('change', () => synchronize(true));
       reason.addEventListener('change', () => synchronize(true));
+      locationInput.addEventListener('input', () => synchronize(true));
+      fromInput.addEventListener('change', () => {
+        if (fromInput.value) {
+          toInput.min = fromInput.value;
+          if (!toInput.value || toInput.value < fromInput.value) toInput.value = fromInput.value;
+        }
+        synchronize(true);
+      });
+      toInput.addEventListener('change', () => synchronize(true));
+
       personCell.appendChild(person);
       reasonCell.appendChild(reason);
-      row.append(personCell, reasonCell);
+      locationCell.appendChild(locationInput);
+      datesWrap.append(fromInput, sep, toInput);
+      periodCell.appendChild(datesWrap);
+      row.append(personCell, reasonCell, locationCell, periodCell);
       rows.appendChild(row);
     };
 

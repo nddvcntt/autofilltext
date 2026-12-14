@@ -583,24 +583,24 @@ body[data-theme="dark"] .workspace {
 
 /* Original BaoQS entry workflow: report facts, attendance counts and named absences. */
 .legacy-report .workspace-heading {
-  padding-bottom: 18px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--ws-line);
 }
 
 .legacy-report .workspace-heading h1 {
-  font-size: 1.8rem;
+  font-size: 1.3rem;
 }
 
 .legacy-unit-picker {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .legacy-unit-picker label {
   font-weight: 600;
-  font-size: .9rem;
+  font-size: .875rem;
 }
 
 .legacy-unit-picker select {
@@ -611,45 +611,52 @@ body[data-theme="dark"] .workspace {
 .legacy-report-sheet {
   background: var(--ws-surface);
   border: 1px solid var(--ws-line);
-  padding: 26px;
-  border-radius: 4px;
+  padding: 14px 16px;
+  border-radius: 8px;
 }
 
 .legacy-report-facts {
-  margin: 0 0 26px;
+  margin: 0 0 12px;
   display: grid;
-  gap: 13px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px 16px;
 }
 
 .legacy-report-facts > div {
-  display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  gap: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
 }
 
 .legacy-report-facts dt {
-  text-align: right;
+  text-align: left;
   color: var(--ws-muted);
-  font-size: .9rem;
+  font-size: .82rem;
+}
+
+.legacy-report-facts dt::after {
+  content: ":";
 }
 
 .legacy-report-facts dd {
   margin: 0;
-  font-size: .95rem;
+  font-size: .9rem;
+  font-weight: 600;
 }
 
 .legacy-counts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 210px));
-  gap: 20px;
-  padding-top: 24px;
+  grid-template-columns: repeat(2, minmax(0, 180px));
+  gap: 14px;
+  padding-top: 12px;
   border-top: 1px solid var(--ws-line);
 }
 
 .legacy-counts label {
   display: grid;
-  gap: 7px;
-  font-size: .9rem;
+  gap: 4px;
+  font-size: .85rem;
   font-weight: 600;
 }
 
@@ -665,70 +672,107 @@ body[data-theme="dark"] .workspace {
 
 .legacy-report .legacy-help {
   color: var(--ws-muted);
-  font-size: .85rem;
-  margin: 10px 0 20px;
-  line-height: 1.6;
+  font-size: .82rem;
+  margin: 6px 0 10px;
+  line-height: 1.45;
+}
+
+.legacy-notice {
+  color: var(--ws-complete);
+  background: var(--ws-complete-bg);
+  padding: 8px 12px;
+  margin: 6px 0 10px;
+  border-radius: 5px;
+  font-size: .84rem;
 }
 
 .legacy-report h2 {
-  font-size: 1.25rem;
-  font-weight: 600;
-  margin-bottom: 14px;
+  font-size: 1rem;
+  font-weight: 650;
+  margin-bottom: 8px;
 }
 
 .legacy-absence-entry h2 {
-  margin-top: 28px;
+  margin-top: 14px;
 }
 
 .legacy-absence-table {
   width: 100%;
+  border-collapse: collapse;
   border: 1px solid var(--ws-line);
 }
 
 .legacy-absence-table :is(th, td) {
-  padding: 12px;
+  padding: 8px 10px;
   border: 1px solid var(--ws-line);
   text-align: left;
+  vertical-align: middle;
 }
 
 .legacy-absence-table th {
   background: var(--ws-subtle);
   color: var(--ws-ink);
+  font-size: .82rem;
+  white-space: nowrap;
 }
 
-.legacy-absence-table td:first-child {
-  width: 60%;
+.legacy-absence-table td:nth-child(1) {
+  width: 24%;
 }
 
-.legacy-absence-table select {
+.legacy-absence-table td:nth-child(2) {
+  width: 18%;
+}
+
+.legacy-absence-table td:nth-child(3) {
+  width: 24%;
+}
+
+.legacy-absence-table td:nth-child(4) {
+  width: 34%;
+}
+
+.legacy-absence-table :is(select, input[type="text"]) {
   width: 100%;
-  min-width: 170px;
+  min-width: 130px;
+}
+
+.absence-dates {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.absence-dates input[type="date"] {
+  min-width: 130px;
+  flex: 1 1 130px;
 }
 
 .legacy-validation {
   color: #99382d;
   background: #fff0ec;
-  padding: 12px 15px;
-  margin: 12px 0;
+  padding: 9px 12px;
+  margin: 8px 0;
   border-radius: 4px;
+  font-size: .85rem;
 }
 
-.legacy-report select[aria-invalid="true"] {
+.legacy-report :is(select, input)[aria-invalid="true"] {
   border-color: #99382d;
 }
 
 .legacy-save {
-  padding-top: 22px;
-  margin-top: 22px;
+  padding-top: 12px;
+  margin-top: 12px;
   border-top: 1px solid var(--ws-line);
 }
 
 .legacy-roster-fallback h2 {
-  margin-top: 24px;
+  margin-top: 14px;
 }
 
 .legacy-history {
-  margin-top: 14px;
+  margin-top: 10px;
 }
 
 .legacy-report [hidden] {
@@ -737,14 +781,11 @@ body[data-theme="dark"] .workspace {
 
 @media (max-width: 740px) {
   .legacy-report-sheet {
-    padding: 20px 16px;
+    padding: 12px;
   }
-  .legacy-report-facts > div {
-    grid-template-columns: 105px minmax(0, 1fr);
-    gap: 14px;
-  }
-  .legacy-report-facts dt {
-    text-align: left;
+  .legacy-report-facts {
+    grid-template-columns: 1fr;
+    gap: 6px;
   }
   .legacy-unit-picker {
     align-items: stretch;
@@ -757,9 +798,12 @@ body[data-theme="dark"] .workspace {
     min-width: 0;
   }
   .legacy-counts {
-    gap: 14px;
+    gap: 10px;
   }
   .legacy-absence-table select {
-    min-width: 145px;
+    min-width: 130px;
+  }
+  .absence-dates {
+    flex-wrap: wrap;
   }
 }

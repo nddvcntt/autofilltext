@@ -47,6 +47,39 @@ def parse_day(value):
         raise HTTPException(400, "Ngày không hợp lệ. Vui lòng chọn lại ngày báo cáo.") from None
 
 
+def _parse_iso_day(value):
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise ValueError("Khoảng thời gian vắng không hợp lệ.")
+    parsed = date.fromisoformat(value)
+    if parsed.isoformat() != value:
+        raise ValueError("Khoảng thời gian vắng không hợp lệ.")
+    return parsed
+
+
+def _format_absence_period(row):
+    """Format an absence's from/to dates for display."""
+    raw_from = row.get("absent_from")
+    raw_to = row.get("absent_to")
+    if not raw_from and not raw_to:
+        return "—"
+
+    def to_date(val):
+        if isinstance(val, datetime):
+            return val.date()
+        if isinstance(val, date):
+            return val
+        return date.fromisoformat(str(val))
+
+    try:
+        start = to_date(raw_from or raw_to)
+        end = to_date(raw_to or raw_from)
+    except (TypeError, ValueError):
+        return "—"
+    if start == end:
+        return start.strftime("%d/%m/%Y")
+    return f"{start.strftime('%d/%m/%Y')} – {end.strftime('%d/%m/%Y')}"
+
+
 def summary_context(data, person=""):
     """Roll up direct reports once while retaining exact unit and branch membership."""
     units = data["units"]
@@ -180,7 +213,9 @@ def create_app(store=None, settings=None, shared_settings=None, mail_client=None
                   "sso_ready": app.state.sso_ready,
                   "shared_login": app.state.shared_login,
                   "statuses": STATUSES, "status_labels": STATUS_LABELS,
-                  "legacy_statuses": tuple(LEGACY_STATUSES), "title": "Báo quân số"}
+                  "legacy_statuses": tuple(LEGACY_STATUSES),
+                  "format_absence_period": _format_absence_period,
+                  "title": "Báo quân số"}
         values.update(context or {})
         values.update(app.state.ui_context)
         return templates.TemplateResponse(request=request, name=name, context=values, status_code=status)
@@ -289,6 +324,7 @@ def create_app(store=None, settings=None, shared_settings=None, mail_client=None
                                                "directory": directory, "data": data, "unit_name": data["unit_name"],
                                                "display_day": data["day"].strftime("%d/%m/%Y"),
                                                "revision": data["report"]["revision"] if data["report"] else 0,
+                                               "carried_count": data.get("carried_count", 0),
                                                "editable": editable,
                                                "error": error, "notice": "Đã lưu báo cáo quân số." if saved else None}, status)
 
@@ -320,7 +356,29 @@ def create_app(store=None, settings=None, shared_settings=None, mail_client=None
                     identifier = key.removeprefix("status_")
                     if not identifier.isdigit() or status not in STATUSES:
                         raise ValueError("Cán bộ hoặc trạng thái không hợp lệ.")
-                    entries.append({"user_id": int(identifier), "status": status})
+                    entry = {"user_id": int(identifier), "status": status}
+                    if status != "present":
+                        loc_key = f"location_{identifier}"
+                        from_key = f"absent_from_{identifier}"
+                        to_key = f"absent_to_{identifier}"
+                        if loc_key in form:
+                            loc = str(form.get(loc_key) or "").strip()
+                            if len(loc) > 255:
+                                raise ValueError("Địa điểm không được vượt quá 255 ký tự.")
+                            if loc:
+                                entry["location"] = loc
+                        if from_key in form or to_key in form:
+                            raw_from = str(form.get(from_key) or "").strip()
+                            raw_to = str(form.get(to_key) or "").strip()
+                            a_from = _parse_iso_day(raw_from) if raw_from else day
+                            a_to = _parse_iso_day(raw_to) if raw_to else day
+                            if a_to < a_from:
+                                raise ValueError("Ngày kết thúc không được nhỏ hơn ngày bắt đầu.")
+                            if not (a_from <= day <= a_to):
+                                raise ValueError("Thời gian vắng phải bao gồm ngày báo cáo.")
+                            entry["absent_from"] = a_from
+                            entry["absent_to"] = a_to
+                    entries.append(entry)
             await run_in_threadpool(store.save_report, actor, int(unit_id), entries, day=day,
                                     expected_revision=int(form["expected_revision"]))
         except ValueError as error:

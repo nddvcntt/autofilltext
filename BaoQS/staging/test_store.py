@@ -479,3 +479,52 @@ def test_pre_reorganization_directory_does_not_fold_active_institutes(monkeypatc
     assert store._point_units(67, parsed_units, mapping) == [67, 371]
     assert store._point_units(259, parsed_units, mapping) == [259]
 
+
+def test_absence_location_date_range_and_multiday_carryover(database, monkeypatch):
+    reporter = actor('reporter')
+    day1 = store.date(2026, 11, 27)
+    monkeypatch.setattr(store, 'now_vn', lambda: store.datetime(2026, 11, 27, 7, 30, tzinfo=store.ZoneInfo('Asia/Ho_Chi_Minh')))
+
+    # Invalid date ranges are rejected.
+    with pytest.raises(ValueError, match='Ngày kết thúc'):
+        store.save_report(reporter, 999, [
+            dict(user_id=1, status='duty', location='Hà Nội', absent_from='2026-11-27', absent_to='2026-11-26'),
+            dict(user_id=2, status='present'),
+        ], expected_revision=0)
+    with pytest.raises(ValueError, match='bao gồm ngày báo cáo'):
+        store.save_report(reporter, 999, [
+            dict(user_id=1, status='duty', location='Hà Nội', absent_from='2026-11-28', absent_to='2026-11-30'),
+            dict(user_id=2, status='present'),
+        ], expected_revision=0)
+
+    # Save Day 1: user 1 multi-day duty with location; user 2 sick with omitted dates -> defaults to day1..day1.
+    saved1 = store.save_report(reporter, 999, [
+        dict(user_id=1, status='duty', location='Hà Nội', absent_from='2026-11-27', absent_to='2026-11-30'),
+        dict(user_id=2, status='sick'),
+    ], expected_revision=0)
+    r1 = {row['user_id']: row for row in saved1['roster']}
+    assert r1[1]['status'] == 'duty' and r1[1]['location'] == 'Hà Nội'
+    assert r1[1]['absent_from'] == '2026-11-27' and r1[1]['absent_to'] == '2026-11-30'
+    assert r1[2]['status'] == 'sick' and r1[2]['location'] == ''
+    assert r1[2]['absent_from'] == '2026-11-27' and r1[2]['absent_to'] == '2026-11-27'
+
+    # Advance to Day 2 (no report yet): user 1 carries over; user 2 resets to present.
+    monkeypatch.setattr(store, 'now_vn', lambda: store.datetime(2026, 11, 28, 7, 30, tzinfo=store.ZoneInfo('Asia/Ho_Chi_Minh')))
+    day2 = store.get_report(reporter, 999)
+    assert day2['report'] is None and day2['carried_count'] == 1
+    r2 = {row['user_id']: row for row in day2['roster']}
+    assert r2[1]['status'] == 'duty' and r2[1]['location'] == 'Hà Nội'
+    assert r2[1]['absent_from'] == '2026-11-27' and r2[1]['absent_to'] == '2026-11-30' and r2[1]['carried'] is True
+    assert r2[2]['status'] == 'present' and r2[2]['location'] == '' and r2[2]['carried'] is False
+
+    # Override user 1 back to present on Day 2 (early return) -> Day 3 no longer carries over.
+    store.save_report(reporter, 999, [
+        dict(user_id=1, status='present'),
+        dict(user_id=2, status='present'),
+    ], expected_revision=0)
+    monkeypatch.setattr(store, 'now_vn', lambda: store.datetime(2026, 11, 29, 7, 30, tzinfo=store.ZoneInfo('Asia/Ho_Chi_Minh')))
+    day3 = store.get_report(reporter, 999)
+    assert day3['carried_count'] == 0
+    assert all(row['status'] == 'present' and not row['carried'] for row in day3['roster'])
+
+
