@@ -62,8 +62,8 @@ def setup_database():
             for unit, parent, uname in [(255, None, "Viện"), (23, 255, "Unit 23"), (67, 255, "Tham mưu"),
                                         (371, 67, "Unit 371"), (368, 255, "BGD"),
                                         (380, 255, "Unit 380"), (278, 380, "Unit 278"), (382, 255, "Unit 382"),
-                                        (259, 255, "Unit 259"), (999, 259, "Child"), (998, 259, "Sibling"),
-                                        (24, 255, "Viện Tên lửa cũ"), (444, 24, "Unit 444")]:
+                                        (259, 255, "Unit 259"), (999, 380, "Child"), (998, 380, "Sibling"),
+                                        (24, 255, "Viện Tên lửa cũ"), (444, 382, "Unit 444")]:
                 conn.execute("INSERT INTO public.units(id,code,name,parent_id)VALUES(%s,%s,%s,%s)",
                              (unit, str(unit), uname, parent))
             # Production deactivates the legacy duplicate units; mirror it (24 and 259).
