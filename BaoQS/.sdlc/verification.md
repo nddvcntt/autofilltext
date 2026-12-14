@@ -217,3 +217,15 @@ Deploy staging lên .224 — bằng chứng:
 - Kiểm thử `TestClient` trong container `baoqs-shared` cho 3 vai trò (`uid=265`, `1005`, `230`): tất cả 8 đường dẫn (`/`, `/today`, `/summary`, `/report`, `/legacy/duty`, `/legacy/leave`, `/legacy/outing`, `/legacy/holiday`) đều `200 OK`; xác nhận `unit-cell`, `table-scroll`, `workspace-surface legacy-history`, `surface-footnote` xuất hiện đúng.
 - HTTPS công khai: `/healthz`, `/login`, `/static/{app,portal,workspace,summary,forms}.css` đều trả `200`; `/static/workspace.css` chứa `min-width: max-content` và `/static/app.css` chứa `"Be Vietnam Pro"`.
 - Hạn chế: kiểm chứng sau triển khai dùng quét tĩnh + `TestClient` trong container + HTTPS công khai; chưa chụp ảnh hiển thị trực tiếp từ trình duyệt của người dùng sau bản vá 7.
+
+15/12/2026 (bản vá 8 — loại bỏ tài khoản trực tiếp viện chuyên ngành trùng tên với phòng/ban con) — Kiểm chứng trên commit `80b791bc3fdc204e6a5d5a973291bc76b0a64c10`, image `baoqs-web:80b791bc`:
+
+- Pytest cục bộ (`python -m pytest -q staging`): **98 passed, 13 skipped** (bổ sung `test_direct_institute_duplicate_names_excluded_from_counts_and_roster` trong `test_store.py`).
+- Backtest PostgreSQL 16 trên server test (`staging/server_test.py` trong `baoqs-web:80b791bc`): **41/41 PASS** (bổ sung ca kiểm tra tài khoản trực tiếp viện trùng tên với phòng con bị loại khỏi `_direct_counts` và `_roster`).
+- Kiểm tra trên dữ liệu thực tế `maillocal_db` trong container `baoqs-shared` đang chạy (`healthy`):
+  - Số đầu mối báo cáo giảm từ `82` xuống **`79`**, tổng quân số giảm từ `963` xuống **`947`** (đã loại 16 tài khoản trực tiếp viện bị trùng trong cùng viện).
+  - Các viện `24` (Viện Tên lửa), `263` (Viện Tự động hóa), `265` (Viện Vật liệu, sinh học và môi trường) không còn đầu mối trực tiếp viện (`count=0`, `is_point=False`).
+  - `259` (Viện CNTT-ĐT) còn `1` (`cntt.tbth` — Thái Văn Quốc Sỹ, trùng tên ở đơn vị khác nhánh `395`) và `262` (Viện Khí tài) còn `1` (`vlkt.tbkh` — Trần Tân Tiến, trùng tên ở cơ quan khác nhánh `63`).
+  - `TestClient` trong `baoqs-shared`: `uid=265`, `1005`, `230` đạt `200 OK` trên `/today`, `/summary`, `/report`; tài khoản chức năng bị loại khỏi quân số (`uid=955` `admin.vtl`) có `report_units=0` và vẫn vào `/today`, `/summary` trả `200 OK`.
+- Đối chiếu SHA-256 `staging/store.py` (`e0fbf66ce1fdff908df2c2a4124a72f87ad8facb54ee2877a19b0da6328b942a`) khớp 100%; HTTPS công khai `/healthz` và `/login` trả `200`.
+- Hạn chế: kiểm chứng dữ liệu và màn hình sau đăng nhập thực hiện qua `TestClient` trong container và truy vấn chỉ đọc; chưa chụp lại giao diện trình duyệt sau bản vá 8.

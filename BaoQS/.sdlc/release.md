@@ -111,3 +111,9 @@ Rollback: đặt lại `BAOQS_IMAGE=baoqs-web:ui-20261211-1054` trong `~/baoqs/d
 - Commit: `448f3e95e476272690ec623f7fc937f19c5d199e` trên nhánh `codex/baoqs-test-20261214`.
 - Docker image: `baoqs-web:448f3e95` (`sha256:a18cfc97daea3f0c038dc2c70860eaf19ff1f8fdca146a996fc5100896b419f6`), container `baoqs-shared` đang `healthy` (không đổi schema DB).
 - Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-448f3e95 baoqs-shared && docker start baoqs-shared`.
+
+15/12/2026 (bản vá 8) — Loại trừ khỏi quân số và danh sách báo cáo của BaoQS các tài khoản gắn trực tiếp vào viện chuyên ngành (hoặc đơn vị legacy đã gộp) nhưng trùng tên (`_norm_name`) với cán bộ đang hoạt động ở phòng/ban con trong cùng viện đó (`staging/store.py`: `_norm_name`, `_active_roster_users`, `_direct_counts`), giúp giữ nguyên quyền đăng nhập và xem tổng hợp của các tài khoản đó mà không làm phình quân số hay sinh dòng đầu mối thừa cho `Viện Tên lửa`, `Viện Tự động hóa` và `Viện Vật liệu, sinh học và môi trường`. Không sửa dữ liệu `public.users` của MailLocal.
+
+- Commit: `80b791bc3fdc204e6a5d5a973291bc76b0a64c10` (mã nguồn chính ở `189643dc3babbad5c5ca66a63ad12ea3d0698975`) trên nhánh `codex/baoqs-test-20261214`.
+- Docker image: `baoqs-web:80b791bc` (`sha256:4347a7b8c8a4623abd5b36a0d51fc820e1569228eae9ea74057cc2ed84126136`), container `baoqs-shared` đang `healthy` (`79` đầu mối báo cáo, `947` quân số; không đổi schema DB).
+- Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-80b791bc baoqs-shared && docker start baoqs-shared`.
