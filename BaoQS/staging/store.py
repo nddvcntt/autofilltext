@@ -152,20 +152,30 @@ def _scope(actor, units, mapping):
     return sorted((i for i in mapping if mapping[i] == actor['top_unit_id']), key=lambda i: _unit_key(units, mapping, i))
 
 
+_FUNCTIONAL_TOKENS = frozenset({'admin', 'tbkh', 'tlkh', 'tbth'})
+
+
 def _norm_name(name):
     return ' '.join(unicodedata.normalize('NFC', name or '').strip().casefold().split())
+
+
+def _is_functional_account(row):
+    if row.get('role') == 'admin':
+        return True
+    parts = [p for p in re.split(r'[._-]+', (row.get('username') or '').strip().casefold()) if p]
+    return any(p in _FUNCTIONAL_TOKENS for p in parts)
 
 
 def _active_roster_users(conn, units, mapping):
     """Active non-admin users counted in attendance rosters.
 
-    Excludes accounts attached directly to a specialized institute (or its
-    folded legacy duplicate unit) when the same person already has an active
-    account in a sub-unit (room/ban) of that same institute, and deduplicates
-    repeated direct-institute accounts for the same person.
+    Excludes admin/functional accounts attached directly to a specialized
+    institute (or its folded legacy duplicate unit) when the same person already
+    has an active account in a sub-unit (room/ban) of that same institute, and
+    deduplicates repeated functional direct-institute accounts.
     """
     rows = conn.execute(
-        "SELECT id,username,full_name,unit_id FROM public.users WHERE is_active AND username<>'admin' ORDER BY full_name,id"
+        "SELECT id,username,full_name,unit_id,role FROM public.users WHERE is_active AND username<>'admin' ORDER BY full_name,id"
     ).fetchall()
     institutes = _specialized_institutes(units)
     sub_names = {}
@@ -183,7 +193,7 @@ def _active_roster_users(conn, units, mapping):
         top = mapping.get(uid)
         if top in institutes and (uid == top or _is_legacy_unit(uid, units)):
             nkey = _norm_name(r['full_name'])
-            if nkey and (nkey in sub_names.get(top, ()) or (top, nkey) in seen_direct):
+            if _is_functional_account(r) and nkey and (nkey in sub_names.get(top, ()) or (top, nkey) in seen_direct):
                 continue
             if nkey:
                 seen_direct.add((top, nkey))
