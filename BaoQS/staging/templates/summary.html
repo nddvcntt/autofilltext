@@ -30,7 +30,7 @@
   </form>
 
   <section class="workspace-metrics" aria-label="Tóm tắt trong kỳ đã chọn">
-    <div class="workspace-metric coverage-metric"><span>Lượt đơn vị đã báo</span><strong>{{ reported_count }} <small>/ {{ expected_count }}</small></strong></div>
+    <div class="workspace-metric coverage-metric"><span>Lượt đơn vị đã báo</span><strong>{{ reported_count }} <small>/ {{ expected_count }}</small></strong><progress class="metric-bar" value="{{ reported_count }}" max="{{ expected_count or 1 }}" aria-hidden="true"></progress></div>
     <div class="workspace-metric"><span>Lượt đơn vị chưa báo</span><strong>{{ [expected_count - reported_count, 0]|max }}</strong></div>
     <div class="workspace-metric"><span>Ngày-người ốm</span><strong>{{ unit_stats|sum(attribute='sick_days') }}</strong></div>
     <div class="workspace-metric"><span>Ngày-người nghỉ phép</span><strong>{{ unit_stats|sum(attribute='leave_days') }}</strong></div>
@@ -70,10 +70,11 @@
                   <td class="number">{{ row.present if row.reported else '—' }}</td>
                   {% for key in ['absent','duty','study','leave','sick','waiting','maternity'] %}
                   <td class="number">{{ row[key] if (row.reported or row.has_carried) else '—' }}</td>{% endfor %}
-                  <td>{% if row.reported %}{{ row.reporter_name }}{% else %}Chưa báo{% endif %}</td></tr>
+                  <td>{% if row.reported %}{{ row.reporter_name }}{% else %}<span class="workspace-status is-pending">Chưa báo</span>{% endif %}</td></tr>
               {% endfor %}
               <tr class="total-row"><th scope="row">{{ selected_unit_name if selected_unit_name else day.groups[0].name }}</th>
-                  {% for key in ['total','present','absent','duty','study','leave','sick','waiting','maternity'] %}<td class="number">{{ day.totals[key] }}</td>{% endfor %}
+                  <td class="number">{{ day.headcount }}</td>
+                  {% for key in ['present','absent','duty','study','leave','sick','waiting','maternity'] %}<td class="number">{{ day.totals[key] }}</td>{% endfor %}
                   <td></td></tr>
             </tbody>
           </table>
@@ -193,7 +194,7 @@
         <thead><tr><th scope="col">Ngày</th><th scope="col">Đơn vị</th><th scope="col">Cán bộ</th><th scope="col">Lý do</th><th scope="col">Địa điểm</th><th scope="col">Thời gian</th></tr></thead>
         <tbody>
           {% for row in absences %}
-          <tr><td class="date-cell">{{ row.day }}</td><td class="unit-cell">{{ row.unit_name }}</td><td>{{ row.name }}</td><td><span class="reason-label">{{ status_labels.get(row.status, row.status) }}</span>{% if row.carried %}<small class="carried-tag">Mặc định theo kỳ nghỉ</small>{% endif %}</td><td>{{ row.location or '—' }}</td><td class="date-cell">{{ format_absence_period(row) }}</td></tr>
+          <tr><td class="date-cell">{{ row.day.strftime('%d/%m/%Y') if row.day.strftime is defined else row.day }}</td><td class="unit-cell">{{ row.unit_name }}</td><td>{{ row.name }}</td><td><span class="reason-label">{{ status_labels.get(row.status, row.status) }}</span>{% if row.carried %}<small class="carried-tag">Mặc định theo kỳ nghỉ</small>{% endif %}</td><td>{{ row.location or '—' }}</td><td class="date-cell">{{ format_absence_period(row) }}</td></tr>
           {% endfor %}
         </tbody>
       </table>

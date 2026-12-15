@@ -37,8 +37,120 @@
     validateRange();
   });
 
+  // Dim zero counts and highlight active absence figures for fast scanning.
+  document.querySelectorAll('.workspace-table').forEach(tbl => {
+    const headers = [...tbl.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    const absentIdx = headers.lastIndexOf('Vắng');
+    const reasonHeaders = new Set(['Công tác', 'Đi học', 'Phép', 'Ốm', 'Nghỉ chờ', 'Thai sản']);
+    tbl.querySelectorAll('tbody tr:not(.total-row)').forEach(tr => {
+      const cells = [...tr.children];
+      cells.forEach((cell, idx) => {
+        if (cell.tagName !== 'TD' || !cell.classList.contains('number')) return;
+        const txt = cell.textContent.trim();
+        if (txt === '0' || txt === '—') {
+          cell.dataset.val = 'zero';
+        } else {
+          const num = Number(txt);
+          if (Number.isFinite(num) && num > 0) {
+            if (idx === absentIdx) cell.dataset.val = 'alert';
+            else if (reasonHeaders.has(headers[idx])) cell.dataset.val = 'active';
+          }
+        }
+      });
+    });
+  });
+
+  // Quick search & status filter on /today.
+  const todayToolbar = document.querySelector('#today-toolbar');
+  const todayTable = document.querySelector('#today-units-table');
+  if (todayToolbar && todayTable) {
+    todayToolbar.hidden = false;
+    const searchInput = document.querySelector('#today-unit-search');
+    const filterCount = document.querySelector('#today-filter-count');
+    const pills = [...todayToolbar.querySelectorAll('[data-today-filter]')];
+    const baseMeta = filterCount ? filterCount.textContent : '';
+    const tbody = todayTable.querySelector('tbody');
+    const headers = [...todayTable.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    const absentCol = headers.indexOf('Vắng');
+    let activeMode = 'all';
+
+    const applyTodayFilter = () => {
+      const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+      const rows = [...tbody.querySelectorAll('tr:not(.total-row)')];
+      const branches = [];
+      let currentBranch = null;
+      rows.forEach(tr => {
+        if (tr.classList.contains('branch-row')) {
+          currentBranch = { branch: tr, subs: [] };
+          branches.push(currentBranch);
+        } else if (tr.classList.contains('sub-unit-row') && currentBranch) {
+          currentBranch.subs.push(tr);
+        } else {
+          currentBranch = null;
+        }
+      });
+
+      const matchesRow = tr => {
+        const unitCell = tr.querySelector('.unit-cell');
+        const name = (unitCell ? unitCell.textContent : '').toLowerCase();
+        if (query && !name.includes(query)) return false;
+        if (activeMode === 'pending') return !!tr.querySelector('.workspace-status.is-pending');
+        if (activeMode === 'absent') {
+          const cell = absentCol >= 0 ? tr.children[absentCol] : null;
+          return cell && Number(cell.textContent.trim()) > 0;
+        }
+        return true;
+      };
+
+      let visibleUnits = 0;
+      const matchedBranches = new Set();
+      rows.forEach(tr => {
+        if (tr.classList.contains('branch-row')) return;
+        const ok = matchesRow(tr);
+        tr.classList.toggle('is-filtered-out', !ok);
+        if (ok) visibleUnits += 1;
+      });
+      branches.forEach(b => {
+        const branchNameOk = query && (b.branch.querySelector('.unit-cell')?.textContent || '').toLowerCase().includes(query);
+        if (branchNameOk && activeMode === 'all') {
+          b.subs.forEach(sub => {
+            if (sub.classList.contains('is-filtered-out')) {
+              sub.classList.remove('is-filtered-out');
+              visibleUnits += 1;
+            }
+          });
+        }
+        const anySub = b.subs.some(sub => !sub.classList.contains('is-filtered-out'));
+        b.branch.classList.toggle('is-filtered-out', !anySub);
+        if (anySub) matchedBranches.add(b.branch);
+      });
+
+      if (filterCount) {
+        filterCount.textContent = (query || activeMode !== 'all') ? `Hiển thị ${visibleUnits} đơn vị` : baseMeta;
+      }
+    };
+
+    pills.forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeMode = btn.dataset.todayFilter;
+        pills.forEach(p => p.classList.toggle('is-active', p === btn));
+        applyTodayFilter();
+      });
+    });
+    if (searchInput) searchInput.addEventListener('input', applyTodayFilter);
+  }
+
   const report = document.querySelector('#report-form');
   if (!report) return;
+  let reportDirty = false;
+  const unitSelect = document.querySelector('.legacy-unit-picker select');
+  if (unitSelect && unitSelect.form) {
+    unitSelect.addEventListener('change', () => {
+      if (!reportDirty || window.confirm('Chuyển sang đơn vị khác? Các thay đổi chưa lưu sẽ bị bỏ.')) {
+        unitSelect.form.submit();
+      }
+    });
+  }
   if (report.dataset.editable !== '1') return;
   const selects = [...report.querySelectorAll('.status-select')];
   const counter = document.querySelector('#roster-count');
@@ -58,12 +170,12 @@
   const tableRegion = document.querySelector('#divVangMat');
   const noAbsences = document.querySelector('#no-absences');
   const saveState = document.querySelector('#report-save-state');
-  report.addEventListener('input', () => {
+  const markDirty = () => {
+    reportDirty = true;
     if (saveState) saveState.textContent = 'Có thay đổi chưa lưu.';
-  });
-  report.addEventListener('change', () => {
-    if (saveState) saveState.textContent = 'Có thay đổi chưa lưu.';
-  });
+  };
+  report.addEventListener('input', markDirty);
+  report.addEventListener('change', markDirty);
   const enhanced = entry && fallback && absentCount && presentCount && rows && error && selects.length > 0;
   let validateEntry = () => true;
 
@@ -234,6 +346,29 @@
       toInput.setAttribute('aria-label', `Đến ngày của cán bộ thứ ${index}`);
       toInput.setAttribute('aria-describedby', 'absence-error');
 
+      const actionCell = document.createElement('td');
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'row-remove-btn';
+      removeBtn.textContent = '×';
+      removeBtn.title = 'Bỏ dòng này';
+      removeBtn.setAttribute('aria-label', `Bỏ cán bộ vắng thứ ${index}`);
+      removeBtn.addEventListener('click', () => {
+        row.remove();
+        const nextCount = rows.children.length;
+        absentCount.value = nextCount;
+        presentCount.value = people.length - nextCount;
+        if (counter) counter.textContent = `${people.length - nextCount} có mặt · ${nextCount} vắng / ${people.length} cán bộ`;
+        tableRegion.hidden = nextCount === 0;
+        noAbsences.hidden = nextCount !== 0;
+        [...rows.children].forEach((tr, idx) => {
+          const btn = tr.querySelector('.row-remove-btn');
+          if (btn) btn.setAttribute('aria-label', `Bỏ cán bộ vắng thứ ${idx + 1}`);
+        });
+        synchronize(false);
+        markDirty();
+      });
+
       if (initial) {
         person.value = initial.id;
         reason.value = initial.status;
@@ -263,7 +398,8 @@
       locationCell.appendChild(locationInput);
       datesWrap.append(fromInput, sep, toInput);
       periodCell.appendChild(datesWrap);
-      row.append(personCell, reasonCell, locationCell, periodCell);
+      actionCell.appendChild(removeBtn);
+      row.append(personCell, reasonCell, locationCell, periodCell, actionCell);
       rows.appendChild(row);
     };
 
@@ -297,6 +433,18 @@
     absentCount.value = rows.children.length;
     resizeAbsences();
     absentCount.addEventListener('change', () => resizeAbsences(true));
+    const addAbsenceBtn = document.querySelector('#add-absence-btn');
+    if (addAbsenceBtn) {
+      addAbsenceBtn.addEventListener('click', () => {
+        const cur = countValue();
+        if (cur === null || cur >= people.length) return;
+        absentCount.value = cur + 1;
+        resizeAbsences(false);
+        markDirty();
+        const lastSelect = rows.lastElementChild && rows.lastElementChild.querySelector('.absentee-person');
+        if (lastSelect) lastSelect.focus();
+      });
+    }
     entry.hidden = false;
     fallback.hidden = true;
     validateEntry = () => synchronize(true);

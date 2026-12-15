@@ -26,15 +26,15 @@ QuanSoTrongNgay form; the app's own palette is kept). */
 }
 
 .summary-workspace .workspace-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 12px;
   margin-bottom: 0;
-  padding-bottom: 12px;
-}
-
-
-.summary-workspace .workspace-filters {
-  display:flex;
-  flex-wrap:wrap;
-  align-items:end;
+  padding: 10px 14px;
+  background: var(--ws-surface);
+  border: 1px solid var(--ws-line);
+  border-radius: 8px;
 }
 .summary-workspace .workspace-filters label { flex:1 1 130px; min-width:0; }
 .summary-workspace .workspace-filters .unit-filter { flex:2 1 180px; }
@@ -196,7 +196,8 @@ QuanSoTrongNgay form; the app's own palette is kept). */
   font-size: .8rem;
 }
 
-.summary-workspace .summary-group-rollup caption {
+.summary-workspace .summary-group-rollup caption,
+.summary-workspace .institute-day-table caption {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -224,6 +225,24 @@ QuanSoTrongNgay form; the app's own palette is kept). */
 @media (max-width: 740px) {
   .summary-workspace .workspace-heading h1 {
     font-size: 1.2rem;
+  }
+  .summary-workspace .workspace-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px;
+  }
+  .summary-workspace .workspace-filters label,
+  .summary-workspace .workspace-filters :is(input, select) {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+  }
+  .summary-workspace .workspace-filters .unit-filter,
+  .summary-workspace .workspace-filters label:has(#summary-person),
+  .summary-workspace .workspace-filters > .button {
+    grid-column: 1 / -1;
+    width: 100%;
   }
   .summary-workspace details > summary {
     padding: 16px;

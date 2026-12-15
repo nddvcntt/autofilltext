@@ -6,15 +6,26 @@
   {% set day = days[0] %}
   <section class="workspace-metrics" aria-label="Tổng quân số đã báo hôm nay">
     <div class="workspace-metric"><span>Tổng quân số đã báo</span><strong>{{ day.totals.total }} <small>/ {{ day.headcount }}</small></strong></div>
-    <div class="workspace-metric"><span>Có mặt</span><strong>{{ day.totals.present }}</strong></div>
-    <div class="workspace-metric"><span>Vắng mặt</span><strong>{{ day.totals.absent }}</strong></div>
-    <div class="workspace-metric"><span>Đơn vị đã báo</span><strong>{{ day.reported }} <small>/ {{ day.expected }}</small></strong></div>
+    <div class="workspace-metric metric-present"><span>Có mặt</span><strong>{{ day.totals.present }}</strong></div>
+    <div class="workspace-metric metric-absent {% if day.totals.absent %}is-nonzero{% endif %}"><span>Vắng mặt</span><strong>{{ day.totals.absent }}</strong></div>
+    <div class="workspace-metric coverage-metric"><span>Đơn vị đã báo</span><strong>{{ day.reported }} <small>/ {{ day.expected }}</small></strong><progress class="metric-bar" value="{{ day.reported }}" max="{{ day.expected or 1 }}" aria-hidden="true"></progress></div>
   </section>
   {% if actor.can_view_all %}
   <section class="workspace-surface" aria-labelledby="today-units-heading">
-    <header class="surface-heading"><div><h2 id="today-units-heading">Tình hình quân số từng đơn vị</h2></div><span class="surface-meta">{{ day.reported }} / {{ day.expected }} đơn vị đã báo</span></header>
+    <header class="surface-heading surface-heading-bar">
+      <div><h2 id="today-units-heading">Tình hình quân số từng đơn vị</h2></div>
+      <div id="today-toolbar" class="table-toolbar" hidden>
+        <input type="search" id="today-unit-search" class="toolbar-search" placeholder="Lọc nhanh đơn vị…" aria-label="Lọc nhanh đơn vị">
+        <div class="toolbar-pills" role="group" aria-label="Lọc theo trạng thái">
+          <button type="button" class="toolbar-pill is-active" data-today-filter="all">Tất cả</button>
+          <button type="button" class="toolbar-pill" data-today-filter="pending">Chưa báo</button>
+          <button type="button" class="toolbar-pill" data-today-filter="absent">Có vắng</button>
+        </div>
+      </div>
+      <span id="today-filter-count" class="surface-meta">{{ day.reported }} / {{ day.expected }} đơn vị đã báo</span>
+    </header>
     <div class="table-scroll" role="region" aria-label="Quân số từng đơn vị hôm nay" tabindex="0">
-      <table class="workspace-table">
+      <table id="today-units-table" class="workspace-table">
         <thead><tr><th scope="col">Đơn vị</th><th scope="col">Trạng thái</th><th scope="col" class="number">Tổng</th><th scope="col" class="number">Có mặt</th><th scope="col" class="number">Vắng</th><th scope="col" class="number">Công tác</th><th scope="col" class="number">Đi học</th><th scope="col" class="number">Phép</th><th scope="col" class="number">Ốm</th><th scope="col" class="number">Nghỉ chờ</th><th scope="col" class="number">Thai sản</th></tr></thead>
         <tbody>
           {% set root_groups = day.groups|selectattr('id', 'equalto', 255)|list %}
@@ -23,7 +34,7 @@
           {% for group in day.groups if group.id != 255 %}
           {% if group.rows|length == 1 and group.rows[0].unit_id == group.id %}
           {% set row = group.rows[0] %}
-          <tr class="branch-row"><th scope="row" class="unit-cell">{{ row.unit_name }}</th><td><span class="workspace-status {% if row.reported %}is-complete{% else %}is-pending{% endif %}">{% if row.reported %}Đã báo{% else %}Chưa báo{% endif %}</span></td><td class="number">{{ row.total if row.reported else row.roster_size }}</td><td class="number">{{ row.present if row.reported else '—' }}</td>{% for key in ['absent','duty','study','leave','sick','waiting','maternity'] %}<td class="number">{{ row[key] if (row.reported or row.has_carried) else '—' }}</td>{% endfor %}</tr>
+          <tr class="unit-row"><th scope="row" class="unit-cell">{{ row.unit_name }}</th><td><span class="workspace-status {% if row.reported %}is-complete{% else %}is-pending{% endif %}">{% if row.reported %}Đã báo{% else %}Chưa báo{% endif %}</span></td><td class="number">{{ row.total if row.reported else row.roster_size }}</td><td class="number">{{ row.present if row.reported else '—' }}</td>{% for key in ['absent','duty','study','leave','sick','waiting','maternity'] %}<td class="number">{{ row[key] if (row.reported or row.has_carried) else '—' }}</td>{% endfor %}</tr>
           {% else %}
           <tr class="branch-row"><th scope="row" class="unit-cell">{{ group.name }}</th><td>{{ group.reported }} / {{ group.expected }} đã báo</td><td class="number">{{ group.headcount }}</td>{% for key in ['present','absent','duty','study','leave','sick','waiting','maternity'] %}<td class="number">{{ group.totals[key] }}</td>{% endfor %}</tr>
           {% for row in group.rows %}
@@ -47,7 +58,7 @@
   </section>
   {% else %}
   <section class="workspace-surface" aria-labelledby="today-units-heading">
-    <header class="surface-heading"><div><h2 id="today-units-heading">Quân số trong ngày</h2></div><span class="surface-meta">{{ day.reported }} / {{ day.expected }} phòng đã báo</span></header>
+    <header class="surface-heading"><div><h2 id="today-units-heading">Tình hình quân số — {{ day.groups[0].name }}</h2></div><span class="surface-meta">{{ day.reported }} / {{ day.expected }} phòng đã báo</span></header>
     <div class="table-scroll" role="region" aria-label="Quân số từng phòng hôm nay" tabindex="0">
       <table class="workspace-table institute-day-table">
         <caption>Quân số trong ngày {{ day.label }} — {{ day.groups[0].name }}</caption>
@@ -65,40 +76,41 @@
               <td class="number">{{ row.present if row.reported else '—' }}</td>
               {% for key in ['absent','duty','study','leave','sick','waiting','maternity'] %}
               <td class="number">{{ row[key] if (row.reported or row.has_carried) else '—' }}</td>{% endfor %}
-              <td>{% if row.reported %}{{ row.reporter_name }}{% else %}Chưa báo{% endif %}</td></tr>
+              <td>{% if row.reported %}{{ row.reporter_name }}{% else %}<span class="workspace-status is-pending">Chưa báo</span>{% endif %}</td></tr>
           {% endfor %}
           <tr class="total-row"><th scope="row">{{ day.groups[0].name }}</th>
-              {% for key in ['total','present','absent','duty','study','leave','sick','waiting','maternity'] %}<td class="number">{{ day.totals[key] }}</td>{% endfor %}
+              <td class="number">{{ day.headcount }}</td>
+              {% for key in ['present','absent','duty','study','leave','sick','waiting','maternity'] %}<td class="number">{{ day.totals[key] }}</td>{% endfor %}
               <td></td></tr>
         </tbody>
       </table>
     </div>
-    {% if absences %}
-    <details class="workspace-surface summary-statistics" open>
-      <summary><span class="disclosure-title">Quản số vắng chi tiết</span></summary>
-      <div class="table-scroll">
-        <table class="workspace-table absence-grid">
-          <thead><tr><th scope="col">Phòng</th>
-            {% for label in ['Công tác','Đi học','Phép','Ốm','Nghỉ chờ','Thai sản'] %}<th scope="col">{{ label }}</th>{% endfor %}
-            {% if absences|selectattr('status','in',legacy_statuses)|list %}<th scope="col">Lý do lịch sử</th>{% endif %}</tr></thead>
-          <tbody>
-            {% for row in day.rows %}
-            {% set unit_absences = absences|selectattr('unit_id','equalto',row.unit_id)|list %}
-            {% if unit_absences %}
-            <tr><td class="unit-cell">{{ row.unit_name }}</td>
-              {% for key in ['duty','study','leave','sick','waiting','maternity'] %}
-              <td class="absence-names">{% for a in unit_absences|selectattr('status','equalto',key) %}{{ a.name }}{% if a.location %} ({{ a.location }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</td>{% endfor %}
-              {% if absences|selectattr('status','in',legacy_statuses)|list %}
-              {% set legacy_absences = unit_absences|selectattr('status','in',legacy_statuses)|list %}
-              <td class="absence-names">{% for a in legacy_absences %}{{ a.name }} ({{ status_labels[a.status] }}){% if not loop.last %}; {% endif %}{% endfor %}</td>{% endif %}</tr>
-            {% endif %}
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </details>
-    {% endif %}
   </section>
+  {% if absences %}
+  <details class="workspace-surface summary-statistics" open>
+    <summary><span class="disclosure-title">Quản số vắng chi tiết</span></summary>
+    <div class="table-scroll">
+      <table class="workspace-table absence-grid">
+        <thead><tr><th scope="col">Phòng</th>
+          {% for label in ['Công tác','Đi học','Phép','Ốm','Nghỉ chờ','Thai sản'] %}<th scope="col">{{ label }}</th>{% endfor %}
+          {% if absences|selectattr('status','in',legacy_statuses)|list %}<th scope="col">Lý do lịch sử</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for row in day.rows %}
+          {% set unit_absences = absences|selectattr('unit_id','equalto',row.unit_id)|list %}
+          {% if unit_absences %}
+          <tr><td class="unit-cell">{{ row.unit_name }}</td>
+            {% for key in ['duty','study','leave','sick','waiting','maternity'] %}
+            <td class="absence-names">{% for a in unit_absences|selectattr('status','equalto',key) %}{{ a.name }}{% if a.location %} ({{ a.location }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</td>{% endfor %}
+            {% if absences|selectattr('status','in',legacy_statuses)|list %}
+            {% set legacy_absences = unit_absences|selectattr('status','in',legacy_statuses)|list %}
+            <td class="absence-names">{% for a in legacy_absences %}{{ a.name }} ({{ status_labels[a.status] }}){% if not loop.last %}; {% endif %}{% endfor %}</td>{% endif %}</tr>
+          {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  {% endif %}
   {% endif %}
 </div>
 {% endblock %}

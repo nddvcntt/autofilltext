@@ -25,7 +25,7 @@
     <button class="button primary" type="submit">Đăng nhập {{ icon('arrow-right') }}</button>
   </form>
   {% if shared_login and sso_ready %}<a class="button" href="/auth/login">Đăng nhập SSO {{ icon('arrow-right') }}</a>{% endif %}
-  {% elif sso_ready %}<a class="button primary" href="/auth/login">Đăng nhập SSO {{ icon('arrow-right') }}</a>
+  {% elif sso_ready %}<p class="signin-note">Đăng nhập bằng tài khoản định danh thống nhất của Viện KH-CN quân sự.</p><a class="button primary" href="/auth/login">Đăng nhập SSO {{ icon('arrow-right') }}</a>
   {% else %}<p class="notice">SSO chưa được cấu hình. Vui lòng liên hệ quản trị viên.</p>{% endif %}
 <script src="/static/login.js" defer></script>
 </section>
