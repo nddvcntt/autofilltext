@@ -264,3 +264,19 @@ Deploy staging lên .224 — bằng chứng:
 - `TestClient` trong `baoqs-shared` cho 4 vai trò (`uid=230, 265, 955, 1005`): `/today`, `/summary`, `/legacy/leave` đều trả `200 OK`; `/report` trả `200 OK` cho `uid=230, 265, 1005`.
 - HTTPS công khai: `GET https://qs.vcntt.tech/healthz` trả `200` (`{"status":"ok","sso_ready":true}`).
 - Hạn chế: ảnh chụp trình duyệt xác thực `dd/mm/yyyy` chạy trên `FixtureStore` cục bộ giả lập ngôn ngữ trình duyệt `en-US`; `/legacy/leave` đã xác minh `200 OK` qua `TestClient` nhưng chưa chụp ảnh trình duyệt riêng cho bản vá 11.
+
+15/12/2026 (bản vá 12 — `/code-review` 2 trục Standards & Spec, sửa lỗi trước khi xuất image cho `.224`) — Kiểm chứng trên commit `78a48901a1ce93c8060ea21e861228bd17b58739`, image `baoqs-web:78a48901` (`linux/amd64`, `sha256:e365156d7b37154151da96e44ff63607aa14fd9f0a7a188f597b20914ff1cdbf`):
+
+- Rà soát 2 subagent độc lập (`Standards Reviewer` và `Spec Reviewer`) trên diff `f170d30...74048fc` và đã khắc phục toàn bộ lỗi trọng yếu tìm thấy:
+  - `staging/store.py`: khử phụ thuộc thứ tự `id` trong Option A (`_active_roster_users`) khi cùng một người có tài khoản chức năng `id` nhỏ hơn tài khoản cá nhân gắn trực tiếp viện chuyên ngành; tính `_carried_for_page` trên toàn khoảng `[start, end)` trong `_read_summary` rồi mới cắt phần `carried_reports` cho trang hiện tại để KPI và `unit_stats`/`person_stats` nhất quán giữa các trang (>31 ngày).
+  - `staging/app.py`: bỏ lặp dòng đơn vị đơn lẻ trong `branch_stats` ở bảng `"Ốm, nghỉ theo đơn vị"` (`len(identifiers) > 1`).
+  - `staging/templates/{today,summary}.html`: bổ sung khoảng ngày `dd/mm/yyyy` và nhãn `[mặc định]` ở màn cấp đơn vị (`not actor.can_view_all`); hiển thị hàng `"Trực thuộc Viện KH-CN quân sự"` dưới hàng tổng gốc `255` khi gốc có quân số trực thuộc (trường hợp `.224`).
+  - `staging/static/app.js`: sửa hàm đọc tiêu đề bảng 2 dòng `thead` (`tableColumnHeaders`) cho `.institute-day-table` để highlight đúng cột `Vắng` thay vì cột `Phép`; bổ sung `aria-label` từ `<label>`, ràng buộc `min`/`max` hiển thị ngay trên `.vi-date-display`, bỏ qua `#roster-fallback` ẩn, đếm ID dòng tăng dần tránh trùng ID sau khi xoá dòng `×`, và trả lại giá trị `unitSelect` khi huỷ `confirm()`.
+  - `staging/db.sql`: xoá ràng buộc `CHECK` không tên bị trùng với `entries_absent_range_check`.
+- Quét tĩnh `impeccable detect staging --json`: **`[]`**.
+- Pytest cục bộ (`python -m pytest -q staging`): **99 passed, 13 skipped** (thêm ca test trong `test_store.py` và `tests/test_ui.py`).
+- Chrome headless (`--lang=en-US`) + CDP: xác nhận `.institute-day-table` đánh dấu đúng `Vắng` (`alert`), `Phép` (`active`), không trùng ID sau khi xoá/thêm dòng `/report`, đủ `aria-label` và ràng buộc `min` (`Ngày phải từ 20/12/2026 trở đi.`) trên `/summary`.
+- Backtest PostgreSQL 16 trên server test (`staging/server_test.py` trong `baoqs-web:78a48901`): **41/41 PASS**.
+- Kiểm chứng trực tiếp trên `test.vcntt.tech`: container `baoqs-shared` (`healthy`), SHA-256 của 5 tệp đổi trong image khớp 100%, `TestClient` 4 vai trò (`uid=230, 265, 955, 1005`) trả `200 OK`, `GET https://qs.vcntt.tech/healthz` trả `200` (`sso_ready=true`) và `https://qs.vcntt.tech/static/app.js` khớp SHA-256 (`42a17bc5...`).
+- Xuất và tải về nội bộ gói image verified (`linux/amd64`): `D:\TTNT\BaoQS\artifacts\baoqs-web-78a48901.tar.gz` (`64,922,409` bytes, SHA-256 `2e67c68da268a7c55edfa950a551356a6bb565f082cc1efdb1c7df8773a2c6ea` khớp 100% checksum trên server) và gói triển khai offline đầy đủ `D:\TTNT\BaoQS\artifacts\baoqs-offline-78a48901.tar` (`64,952,320` bytes, SHA-256 `7cf353630e4edc50802971ee48a3e4e85865eb06068cc91cbd63975568193c80`).
+- Hạn chế: kiểm chứng ảnh hưởng trên cây đơn vị hiện đại `.224` (`380..390` + thành viên trực thuộc `255`) dựa trên unit/UI test giả lập và kiểm tra cấu trúc tĩnh; cần chạy migration SQL + nạp CA nội bộ `sso.vienkhcnqs.bqp` khi triển khai thực tế trên `192.168.0.224`.

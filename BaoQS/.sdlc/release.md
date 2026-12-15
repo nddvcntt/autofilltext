@@ -139,3 +139,11 @@ Rollback: đặt lại `BAOQS_IMAGE=baoqs-web:ui-20261211-1054` trong `~/baoqs/d
 - Commit: `ee31b331d8ad4117ecb9e58e727a830a0ad84a64` trên nhánh `codex/baoqs-test-20261214`.
 - Docker image: `baoqs-web:ee31b331` (`sha256:470f1e5e2aa06b368482d055844b9ab57d15d708d22d32d64d1e1178b2a9fd61`), container `baoqs-shared` đang `healthy` (không đổi schema DB).
 - Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-ee31b331 baoqs-shared && docker start baoqs-shared`.
+
+15/12/2026 (bản vá 12 — sửa toàn bộ lỗi sau `/code-review` & xuất image offline cho `192.168.0.224`) — Commit `78a48901a1ce93c8060ea21e861228bd17b58739` trên nhánh `codex/baoqs-test-20261214`:
+
+- Triển khai và kiểm chứng trên server test (`https://qs.vcntt.tech`): image `baoqs-web:78a48901` (`sha256:e365156d7b37154151da96e44ff63607aa14fd9f0a7a188f597b20914ff1cdbf`, `linux/amd64`), container `baoqs-shared` đang `healthy` (rollback trên test: `baoqs-before-78a48901`).
+- Gói tải về cho máy chủ `192.168.0.224`:
+  - `D:\TTNT\BaoQS\artifacts\baoqs-web-78a48901.tar.gz` (`64,922,409` bytes, SHA-256 `2e67c68da268a7c55edfa950a551356a6bb565f082cc1efdb1c7df8773a2c6ea`).
+  - `D:\TTNT\BaoQS\artifacts\baoqs-offline-78a48901.tar` (`64,952,320` bytes, SHA-256 `7cf353630e4edc50802971ee48a3e4e85865eb06068cc91cbd63975568193c80`) gồm image, `IMAGE.txt`, `db.sql`, `grants.sql`, `legacy.sql`, `legacy_grants.sql`, `compose.yaml`, `migrate-224-20261215.sql`, `DEPLOY-224.md` và `SHA256SUMS`.
+- Lưu ý triển khai `.224`: cần chạy `migrate-224-20261215.sql` trước khi bật container mới và nạp `~/baoqs/buildctx/ca.crt` + `sso-leaf.crt` thành tag `baoqs-web:78a48901-224` để xác thực TLS tới `sso.vienkhcnqs.bqp`. Rollback trên `.224`: khôi phục `BAOQS_IMAGE` trong `.env.bak-78a48901` rồi `docker compose up -d --pull never`.
