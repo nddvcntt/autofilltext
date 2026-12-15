@@ -1063,6 +1063,88 @@ body[data-theme="dark"] .workspace {
   font-variant-numeric: tabular-nums;
 }
 
+.vi-date-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.vi-date-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.workspace .vi-date-display {
+  width: 100%;
+  min-width: 0;
+  padding-right: 34px;
+  font-variant-numeric: tabular-nums;
+}
+
+.legacy-absence-table input.vi-date-display {
+  width: 100%;
+  min-width: 0;
+}
+
+.absence-dates .vi-date-wrap {
+  flex: 1 1 132px;
+  min-width: 132px;
+}
+
+.vi-date-btn {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--ws-muted);
+}
+
+.vi-date-btn:hover:not(:disabled) {
+  background: var(--ws-subtle);
+}
+
+.vi-date-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.vi-date-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  opacity: .72;
+}
+
+:root[data-theme="dark"] .vi-date-icon,
+html[data-theme="dark"] .vi-date-icon,
+body[data-theme="dark"] .vi-date-icon {
+  filter: invert(1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .vi-date-icon {
+    filter: invert(1);
+  }
+}
+
 .legacy-validation {
   color: var(--ws-danger);
   background: var(--ws-danger-bg);

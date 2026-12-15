@@ -5,6 +5,197 @@
     feedback.focus({ preventScroll: true });
   }
 
+  const isoToVi = iso => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso || '').trim());
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+  };
+
+  const viToIso = text => {
+    const match = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec((text || '').trim());
+    if (!match) return null;
+    const day = Number(match[1]);
+    const month = Number(match[2]);
+    const year = Number(match[3]);
+    if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+    const probe = new Date(year, month - 1, day);
+    if (probe.getFullYear() !== year || probe.getMonth() !== month - 1 || probe.getDate() !== day) return null;
+    return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  };
+
+  const enhanceDateInput = nativeInput => {
+    if (!nativeInput || nativeInput.dataset.viDate === '1') return;
+    nativeInput.dataset.viDate = '1';
+
+    const wrap = document.createElement('span');
+    wrap.className = 'vi-date-wrap';
+    nativeInput.parentNode.insertBefore(wrap, nativeInput);
+
+    nativeInput.classList.add('vi-date-native');
+    nativeInput.tabIndex = -1;
+    nativeInput.setAttribute('aria-hidden', 'true');
+
+    const displayInput = document.createElement('input');
+    displayInput.type = 'text';
+    displayInput.className = 'vi-date-display';
+    displayInput.inputMode = 'numeric';
+    displayInput.maxLength = 10;
+    displayInput.placeholder = 'dd/mm/yyyy';
+    displayInput.autocomplete = 'off';
+    if (nativeInput.getAttribute('aria-label')) {
+      displayInput.setAttribute('aria-label', nativeInput.getAttribute('aria-label'));
+    }
+    if (nativeInput.getAttribute('aria-describedby')) {
+      displayInput.setAttribute('aria-describedby', nativeInput.getAttribute('aria-describedby'));
+    }
+    displayInput.value = isoToVi(nativeInput.value);
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'vi-date-btn';
+    button.tabIndex = -1;
+    button.setAttribute('aria-label', 'Mở lịch chọn ngày');
+    const icon = document.createElement('img');
+    icon.className = 'vi-date-icon';
+    icon.src = '/static/media/calendar.svg';
+    icon.width = 16;
+    icon.height = 16;
+    icon.alt = '';
+    button.appendChild(icon);
+
+    wrap.append(nativeInput, displayInput, button);
+
+    const syncState = () => {
+      displayInput.disabled = nativeInput.disabled;
+      button.disabled = nativeInput.disabled;
+      displayInput.required = nativeInput.required;
+      const isInvalid = Boolean(nativeInput._viDateInvalid || nativeInput.getAttribute('aria-invalid') === 'true');
+      if (isInvalid) displayInput.setAttribute('aria-invalid', 'true');
+      else displayInput.removeAttribute('aria-invalid');
+    };
+
+    nativeInput._viDateDisplay = displayInput;
+    nativeInput._viDateInvalid = false;
+    nativeInput._syncStateViDate = syncState;
+    nativeInput._syncViDate = () => {
+      displayInput.value = isoToVi(nativeInput.value);
+      nativeInput._viDateInvalid = false;
+      displayInput.setCustomValidity('');
+      syncState();
+    };
+
+    new MutationObserver(syncState).observe(nativeInput, {
+      attributes: true,
+      attributeFilter: ['disabled', 'required', 'aria-invalid'],
+    });
+
+    nativeInput.addEventListener('focus', () => {
+      if (!displayInput.disabled) displayInput.focus();
+    });
+
+    button.addEventListener('click', () => {
+      if (nativeInput.disabled) return;
+      if (typeof nativeInput.showPicker === 'function') {
+        try {
+          nativeInput.showPicker();
+          return;
+        } catch (_) {}
+      }
+      nativeInput.focus();
+      nativeInput.click();
+    });
+
+    let syncingFromDisplay = false;
+    nativeInput.addEventListener('change', () => {
+      if (syncingFromDisplay) return;
+      displayInput.value = isoToVi(nativeInput.value);
+      nativeInput._viDateInvalid = false;
+      displayInput.setCustomValidity('');
+      syncState();
+    });
+
+    const emitNative = events => {
+      syncingFromDisplay = true;
+      try {
+        events.forEach(name => nativeInput.dispatchEvent(new Event(name, { bubbles: true })));
+      } finally {
+        syncingFromDisplay = false;
+      }
+    };
+
+    displayInput.addEventListener('input', () => {
+      const raw = displayInput.value.trim();
+      if (!raw) {
+        if (!nativeInput.required) {
+          nativeInput.value = '';
+          nativeInput._viDateInvalid = false;
+          displayInput.setCustomValidity('');
+          syncState();
+          emitNative(['input', 'change']);
+        } else {
+          nativeInput._viDateInvalid = true;
+          displayInput.setCustomValidity('Vui lòng chọn ngày theo định dạng dd/mm/yyyy.');
+        }
+        return;
+      }
+      const iso = viToIso(raw);
+      if (iso) {
+        nativeInput.value = iso;
+        nativeInput._viDateInvalid = false;
+        displayInput.setCustomValidity('');
+        syncState();
+        emitNative(['input', 'change']);
+      } else {
+        nativeInput._viDateInvalid = true;
+        displayInput.setCustomValidity('Nhập ngày theo định dạng dd/mm/yyyy (ví dụ 15/12/2026).');
+      }
+    });
+
+    displayInput.addEventListener('invalid', syncState);
+
+    const commitDisplay = () => {
+      const raw = displayInput.value.trim();
+      if (!raw) {
+        if (nativeInput.required) {
+          nativeInput._viDateInvalid = true;
+          displayInput.setCustomValidity('Vui lòng chọn ngày theo định dạng dd/mm/yyyy.');
+          syncState();
+          emitNative(['input', 'change']);
+        } else {
+          nativeInput.value = '';
+          nativeInput._viDateInvalid = false;
+          displayInput.setCustomValidity('');
+          syncState();
+          emitNative(['change']);
+        }
+        return;
+      }
+      const iso = viToIso(raw);
+      if (iso) {
+        displayInput.value = isoToVi(iso);
+        nativeInput.value = iso;
+        nativeInput._viDateInvalid = false;
+        displayInput.setCustomValidity('');
+        syncState();
+        emitNative(['input', 'change']);
+      } else {
+        nativeInput._viDateInvalid = true;
+        displayInput.setCustomValidity('Nhập ngày theo định dạng dd/mm/yyyy (ví dụ 15/12/2026).');
+        syncState();
+        emitNative(['input', 'change']);
+      }
+    };
+
+    displayInput.addEventListener('change', commitDisplay);
+    displayInput.addEventListener('blur', commitDisplay);
+    syncState();
+  };
+
+  const enhanceAllDateInputs = (root = document) => {
+    root.querySelectorAll('input[type="date"]').forEach(enhanceDateInput);
+  };
+
+  enhanceAllDateInputs(document);
+
   document.querySelectorAll('form[data-confirm]').forEach(form => {
     form.addEventListener('submit', event => {
       if (!window.confirm(form.dataset.confirm)) event.preventDefault();
@@ -19,7 +210,14 @@
     const validateRange = () => {
       if (fromDay && toDay) {
         toDay.min = fromDay.value;
-        toDay.setCustomValidity(toDay.value && toDay.value < fromDay.value ? 'Ngày về phải từ ngày đi trở đi.' : '');
+        const badRange = Boolean(toDay.value && fromDay.value && toDay.value < fromDay.value);
+        toDay.setCustomValidity(badRange ? 'Ngày về phải từ ngày đi trở đi.' : '');
+        if (badRange) toDay.setAttribute('aria-invalid', 'true');
+        else toDay.removeAttribute('aria-invalid');
+        if (toDay._viDateDisplay && !toDay._viDateInvalid) {
+          toDay._viDateDisplay.setCustomValidity(badRange ? 'Ngày về phải từ ngày đi trở đi.' : '');
+        }
+        if (toDay._syncStateViDate) toDay._syncStateViDate();
       }
       if (fromHour && toHour) {
         toHour.min = fromHour.value;
@@ -250,6 +448,10 @@
           locationInput.setCustomValidity('Địa điểm không được vượt quá 255 ký tự.');
           locationInput.setAttribute('aria-invalid', 'true');
           problem = problem || 'Địa điểm không được vượt quá 255 ký tự.';
+        } else if (fromInput._viDateInvalid || toInput._viDateInvalid) {
+          const bad = fromInput._viDateInvalid ? fromInput : toInput;
+          bad.setAttribute('aria-invalid', 'true');
+          problem = problem || 'Nhập ngày theo định dạng dd/mm/yyyy (ví dụ 15/12/2026).';
         } else if (toVal && fromVal && toVal < fromVal) {
           toInput.setCustomValidity('Ngày kết thúc không được nhỏ hơn ngày bắt đầu.');
           toInput.setAttribute('aria-invalid', 'true');
@@ -262,6 +464,9 @@
         } else {
           chosen.set(person.value, { status: reason.value, location: locVal, absentFrom: fromVal, absentTo: toVal });
         }
+        [fromInput, toInput].forEach(el => {
+          if (el._syncStateViDate) el._syncStateViDate();
+        });
       });
       if (problem) {
         if (showError) message(problem);
@@ -387,7 +592,10 @@
       fromInput.addEventListener('change', () => {
         if (fromInput.value) {
           toInput.min = fromInput.value;
-          if (!toInput.value || toInput.value < fromInput.value) toInput.value = fromInput.value;
+          if (!toInput.value || toInput.value < fromInput.value) {
+            toInput.value = fromInput.value;
+            if (toInput._syncViDate) toInput._syncViDate();
+          }
         }
         synchronize(true);
       });
@@ -401,6 +609,8 @@
       actionCell.appendChild(removeBtn);
       row.append(personCell, reasonCell, locationCell, periodCell, actionCell);
       rows.appendChild(row);
+      enhanceDateInput(fromInput);
+      enhanceDateInput(toInput);
     };
 
     const resizeAbsences = (confirmRemoval = false) => {
@@ -454,7 +664,7 @@
     report.addEventListener('invalid', () => {
       synchronize(true);
       const invalid = report.querySelector('[aria-invalid="true"]');
-      if (invalid) invalid.focus();
+      if (invalid) (invalid._viDateDisplay || invalid).focus();
     }, true);
   }
 
@@ -462,7 +672,7 @@
     if (!validateEntry()) {
       event.preventDefault();
       const invalid = report.querySelector('[aria-invalid="true"]');
-      if (invalid) invalid.focus();
+      if (invalid) (invalid._viDateDisplay || invalid).focus();
       return;
     }
     const button = report.querySelector('button[type="submit"]');
