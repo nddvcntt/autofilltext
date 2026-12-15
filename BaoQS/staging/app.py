@@ -142,8 +142,9 @@ def summary_context(data, person=""):
     branch_stats = []
     for branch in branches:
         identifiers = {str(identifier) for identifier in branch["unit_ids"]}
-        rows = [row for row in absences if str(row["unit_id"]) in identifiers]
-        branch_stats.append(absence_stats(branch["name"], rows))
+        if len(identifiers) > 1:
+            rows = [row for row in absences if str(row["unit_id"]) in identifiers]
+            branch_stats.append(absence_stats(branch["name"], rows))
     grouped_people = defaultdict(list)
     for row in absences:
         grouped_people[(row["unit_id"], row["user_id"])].append(row)

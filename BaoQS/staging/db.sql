@@ -27,7 +27,6 @@ CREATE TABLE IF NOT EXISTS baoqs.entries (
     absent_to date,
     PRIMARY KEY (unit_id, day, user_id),
     UNIQUE (day, user_id),
-    CHECK (absent_to IS NULL OR absent_from IS NULL OR absent_to >= absent_from),
     FOREIGN KEY (unit_id, day) REFERENCES baoqs.reports(unit_id, day) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS entries_day_status ON baoqs.entries(day,status);

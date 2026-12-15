@@ -584,5 +584,14 @@ def test_direct_institute_duplicate_names_excluded_from_counts_and_roster():
         dict(user_id=1, username='vcnttdt.hungnc', name='Nguyễn Cảnh Hùng')
     ]
 
+    # Order-independent Option A: smaller-id functional direct account is excluded
+    # even when the larger-id personal direct account comes later in SQL order.
+    users[:] = [
+        dict(id=2, username='cntt.admin', full_name='Lê Văn An', unit_id=259, role='admin'),
+        dict(id=9, username='vcnttdt.anlv', full_name='Lê Văn An', unit_id=259, role='member'),
+    ]
+    ordered = store._active_roster_users(FakeConn(), units, mapping)
+    assert [u['id'] for u in ordered] == [9]
+
 
 

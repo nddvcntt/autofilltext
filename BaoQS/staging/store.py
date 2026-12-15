@@ -179,24 +179,31 @@ def _active_roster_users(conn, units, mapping):
     ).fetchall()
     institutes = _specialized_institutes(units)
     sub_names = {}
+    direct_personal_names = {}
     for r in rows:
         uid = r['unit_id']
         top = mapping.get(uid)
-        if top in institutes and uid != top and not _is_legacy_unit(uid, units):
-            nkey = _norm_name(r['full_name'])
-            if nkey:
+        nkey = _norm_name(r['full_name'])
+        if top in institutes and nkey:
+            if uid != top and not _is_legacy_unit(uid, units):
                 sub_names.setdefault(top, set()).add(nkey)
-    seen_direct = set()
+            elif not _is_functional_account(r):
+                direct_personal_names.setdefault(top, set()).add(nkey)
+    seen_direct_func = set()
     result = []
     for r in rows:
         uid = r['unit_id']
         top = mapping.get(uid)
         if top in institutes and (uid == top or _is_legacy_unit(uid, units)):
             nkey = _norm_name(r['full_name'])
-            if _is_functional_account(r) and nkey and (nkey in sub_names.get(top, ()) or (top, nkey) in seen_direct):
-                continue
-            if nkey:
-                seen_direct.add((top, nkey))
+            if _is_functional_account(r) and nkey:
+                if (
+                    nkey in sub_names.get(top, ())
+                    or nkey in direct_personal_names.get(top, ())
+                    or (top, nkey) in seen_direct_func
+                ):
+                    continue
+                seen_direct_func.add((top, nkey))
         result.append(r)
     return result
 
@@ -765,6 +772,7 @@ def _read_summary(conn, units, mapping, selected, day, period, start, end, user_
         counts = by_report.get((report['unit_id'], report['day']), Counter())
         report.update({status: counts[status] for status in STATUSES})
         report.update(total=sum(counts.values()), absent=sum(counts.values()) - counts['present'])
+    all_reported = {(r['unit_id'], r['day']) for r in all_reports}
     reported = {(r['unit_id'], r['day']) for r in reports}
     direct_counts = _direct_counts(conn, units, mapping)
     points = [i for i in selected if _is_report_point(i, units, mapping, direct_counts)]
@@ -775,7 +783,8 @@ def _read_summary(conn, units, mapping, selected, day, period, start, end, user_
     absences = [e for e in entries if e['status'] != 'present' and (user_id is None or e['user_id'] == user_id)]
     for row in reports + absences + unreported:
         row['branch_id'] = mapping.get(row['unit_id'])
-    carried_reports, carried_absences = _carried_for_page(conn, units, mapping, points, reported, page_start, page_end, as_of)
+    all_carried_reports, carried_absences = _carried_for_page(conn, units, mapping, points, all_reported, start, end, as_of)
+    carried_reports = [row for row in all_carried_reports if page_start <= row['day'] < page_end]
     if user_id is not None:
         carried_absences = [row for row in carried_absences if row['user_id'] == user_id]
     absences.extend(carried_absences)

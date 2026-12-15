@@ -93,7 +93,7 @@
                 {% if unit_absences %}
                 <tr><td class="unit-cell">{{ row.unit_name }}</td>
                   {% for key in ['duty','study','leave','sick','waiting','maternity'] %}
-                  <td class="absence-names">{% for a in unit_absences|selectattr('status','equalto',key) %}{{ a.name }}{% if a.location %} ({{ a.location }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</td>{% endfor %}
+                  <td class="absence-names">{% for a in unit_absences|selectattr('status','equalto',key) %}{% set period_text = format_absence_period(a) %}{{ a.name }}{% if a.location or period_text != '—' %} ({% if a.location %}{{ a.location }}{% endif %}{% if a.location and period_text != '—' %}, {% endif %}{% if period_text != '—' %}{{ period_text }}{% endif %}){% endif %}{% if a.carried %} [mặc định]{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</td>{% endfor %}
                   {% if absences|selectattr('status','in',legacy_statuses)|list %}
                   {% set legacy_absences = unit_absences|selectattr('status','in',legacy_statuses)|list %}
                   <td class="absence-names">{% for a in legacy_absences %}{{ a.name }} ({{ status_labels[a.status] }}){% if not loop.last %}; {% endif %}{% endfor %}</td>{% endif %}</tr>
@@ -114,6 +114,11 @@
               {% set root_groups = day.groups|selectattr('id', 'equalto', 255)|list %}
               {% set root_name = root_groups[0].name if root_groups else 'Viện Khoa học và Công nghệ quân sự' %}
               <tr class="total-row"><th scope="row" class="group-name">{{ root_name }}</th><td>{{ day.reported }} / {{ day.expected }}</td><td class="number">{{ day.headcount }}</td>{% for key in ['present','absent','duty','study','leave','sick','waiting','maternity'] %}<td class="number">{{ day.totals[key] }}</td>{% endfor %}</tr>
+              {% if root_groups and root_groups[0].rows %}
+              {% for row in root_groups[0].rows %}
+              <tr><th scope="row" class="group-name">Trực thuộc Viện KH-CN quân sự</th><td>{{ 1 if row.reported else 0 }} / {{ 0 if row.future else 1 }}</td><td class="number">{{ row.total if row.reported else row.roster_size }}</td><td class="number">{{ row.present if row.reported else '—' }}</td>{% for key in ['absent','duty','study','leave','sick','waiting','maternity'] %}<td class="number">{{ row[key] if (row.reported or row.has_carried) else '—' }}</td>{% endfor %}</tr>
+              {% endfor %}
+              {% endif %}
               {% for group in day.groups if group.id != 255 %}
               <tr><th scope="row" class="group-name">{{ group.name }}</th><td>{% if group.expected %}{{ group.reported }} / {{ group.expected }}{% elif group.rows and group.rows[0].future %}Chưa đến ngày báo{% else %}Không phát sinh{% endif %}</td><td class="number">{{ group.headcount }}</td>{% for key in ['present','absent','duty','study','leave','sick','waiting','maternity'] %}<td class="number">{{ group.totals[key] }}</td>{% endfor %}</tr>
               {% endfor %}

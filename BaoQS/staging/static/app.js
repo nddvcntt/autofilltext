@@ -22,10 +22,25 @@
     return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   };
 
+  const resolveDateLabel = nativeInput => {
+    const explicit = nativeInput.getAttribute('aria-label');
+    if (explicit) return explicit;
+    let label = null;
+    if (nativeInput.id) {
+      label = document.querySelector(`label[for="${CSS.escape(nativeInput.id)}"]`);
+    }
+    if (!label) label = nativeInput.closest('label');
+    if (!label) return '';
+    const clone = label.cloneNode(true);
+    clone.querySelectorAll('input, select, button, .vi-date-wrap').forEach(el => el.remove());
+    return clone.textContent.replace(/\s+/g, ' ').trim();
+  };
+
   const enhanceDateInput = nativeInput => {
     if (!nativeInput || nativeInput.dataset.viDate === '1') return;
     nativeInput.dataset.viDate = '1';
 
+    const labelText = resolveDateLabel(nativeInput);
     const wrap = document.createElement('span');
     wrap.className = 'vi-date-wrap';
     nativeInput.parentNode.insertBefore(wrap, nativeInput);
@@ -41,8 +56,8 @@
     displayInput.maxLength = 10;
     displayInput.placeholder = 'dd/mm/yyyy';
     displayInput.autocomplete = 'off';
-    if (nativeInput.getAttribute('aria-label')) {
-      displayInput.setAttribute('aria-label', nativeInput.getAttribute('aria-label'));
+    if (labelText) {
+      displayInput.setAttribute('aria-label', labelText);
     }
     if (nativeInput.getAttribute('aria-describedby')) {
       displayInput.setAttribute('aria-describedby', nativeInput.getAttribute('aria-describedby'));
@@ -53,7 +68,7 @@
     button.type = 'button';
     button.className = 'vi-date-btn';
     button.tabIndex = -1;
-    button.setAttribute('aria-label', 'Mở lịch chọn ngày');
+    button.setAttribute('aria-label', labelText ? `Mở lịch chọn ${labelText.toLowerCase()}` : 'Mở lịch chọn ngày');
     const icon = document.createElement('img');
     icon.className = 'vi-date-icon';
     icon.src = '/static/media/calendar.svg';
@@ -64,10 +79,36 @@
 
     wrap.append(nativeInput, displayInput, button);
 
+    const validateBounds = iso => {
+      if (!iso) return '';
+      if (nativeInput.min && iso < nativeInput.min) {
+        return `Ngày phải từ ${isoToVi(nativeInput.min) || nativeInput.min} trở đi.`;
+      }
+      if (nativeInput.max && iso > nativeInput.max) {
+        return `Ngày không được sau ${isoToVi(nativeInput.max) || nativeInput.max}.`;
+      }
+      return '';
+    };
+
     const syncState = () => {
       displayInput.disabled = nativeInput.disabled;
       button.disabled = nativeInput.disabled;
       displayInput.required = nativeInput.required;
+      const raw = displayInput.value.trim();
+      if (!nativeInput._viDateFormatError) {
+        const parsed = raw ? viToIso(raw) : '';
+        if (!raw && nativeInput.required) {
+          nativeInput._viDateInvalid = true;
+          displayInput.setCustomValidity('Vui lòng chọn ngày theo định dạng dd/mm/yyyy.');
+        } else if (parsed) {
+          const boundsMsg = validateBounds(parsed);
+          nativeInput._viDateInvalid = Boolean(boundsMsg);
+          displayInput.setCustomValidity(boundsMsg);
+        } else if (!raw) {
+          nativeInput._viDateInvalid = false;
+          displayInput.setCustomValidity('');
+        }
+      }
       const isInvalid = Boolean(nativeInput._viDateInvalid || nativeInput.getAttribute('aria-invalid') === 'true');
       if (isInvalid) displayInput.setAttribute('aria-invalid', 'true');
       else displayInput.removeAttribute('aria-invalid');
@@ -75,17 +116,19 @@
 
     nativeInput._viDateDisplay = displayInput;
     nativeInput._viDateInvalid = false;
+    nativeInput._viDateFormatError = false;
     nativeInput._syncStateViDate = syncState;
     nativeInput._syncViDate = () => {
       displayInput.value = isoToVi(nativeInput.value);
       nativeInput._viDateInvalid = false;
+      nativeInput._viDateFormatError = false;
       displayInput.setCustomValidity('');
       syncState();
     };
 
     new MutationObserver(syncState).observe(nativeInput, {
       attributes: true,
-      attributeFilter: ['disabled', 'required', 'aria-invalid'],
+      attributeFilter: ['disabled', 'required', 'aria-invalid', 'min', 'max'],
     });
 
     nativeInput.addEventListener('focus', () => {
@@ -108,6 +151,7 @@
     nativeInput.addEventListener('change', () => {
       if (syncingFromDisplay) return;
       displayInput.value = isoToVi(nativeInput.value);
+      nativeInput._viDateFormatError = false;
       nativeInput._viDateInvalid = false;
       displayInput.setCustomValidity('');
       syncState();
@@ -125,6 +169,7 @@
     displayInput.addEventListener('input', () => {
       const raw = displayInput.value.trim();
       if (!raw) {
+        nativeInput._viDateFormatError = false;
         if (!nativeInput.required) {
           nativeInput.value = '';
           nativeInput._viDateInvalid = false;
@@ -139,12 +184,15 @@
       }
       const iso = viToIso(raw);
       if (iso) {
+        nativeInput._viDateFormatError = false;
         nativeInput.value = iso;
-        nativeInput._viDateInvalid = false;
-        displayInput.setCustomValidity('');
+        const boundsMsg = validateBounds(iso);
+        nativeInput._viDateInvalid = Boolean(boundsMsg);
+        displayInput.setCustomValidity(boundsMsg);
         syncState();
         emitNative(['input', 'change']);
       } else {
+        nativeInput._viDateFormatError = true;
         nativeInput._viDateInvalid = true;
         displayInput.setCustomValidity('Nhập ngày theo định dạng dd/mm/yyyy (ví dụ 15/12/2026).');
       }
@@ -155,6 +203,7 @@
     const commitDisplay = () => {
       const raw = displayInput.value.trim();
       if (!raw) {
+        nativeInput._viDateFormatError = false;
         if (nativeInput.required) {
           nativeInput._viDateInvalid = true;
           displayInput.setCustomValidity('Vui lòng chọn ngày theo định dạng dd/mm/yyyy.');
@@ -171,13 +220,16 @@
       }
       const iso = viToIso(raw);
       if (iso) {
+        nativeInput._viDateFormatError = false;
         displayInput.value = isoToVi(iso);
         nativeInput.value = iso;
-        nativeInput._viDateInvalid = false;
-        displayInput.setCustomValidity('');
+        const boundsMsg = validateBounds(iso);
+        nativeInput._viDateInvalid = Boolean(boundsMsg);
+        displayInput.setCustomValidity(boundsMsg);
         syncState();
         emitNative(['input', 'change']);
       } else {
+        nativeInput._viDateFormatError = true;
         nativeInput._viDateInvalid = true;
         displayInput.setCustomValidity('Nhập ngày theo định dạng dd/mm/yyyy (ví dụ 15/12/2026).');
         syncState();
@@ -191,7 +243,11 @@
   };
 
   const enhanceAllDateInputs = (root = document) => {
-    root.querySelectorAll('input[type="date"]').forEach(enhanceDateInput);
+    const hasEnhancedReport = Boolean(document.querySelector('#report-form[data-editable="1"]') && document.querySelector('#absence-entry'));
+    root.querySelectorAll('input[type="date"]').forEach(input => {
+      if (hasEnhancedReport && input.closest('#roster-fallback')) return;
+      enhanceDateInput(input);
+    });
   };
 
   enhanceAllDateInputs(document);
@@ -235,9 +291,33 @@
     validateRange();
   });
 
+  const tableColumnHeaders = tbl => {
+    const rows = [...tbl.querySelectorAll('thead tr')];
+    if (!rows.length) return [];
+    const grid = [];
+    rows.forEach((tr, r) => {
+      grid[r] = grid[r] || [];
+      let c = 0;
+      [...tr.children].forEach(th => {
+        while (grid[r][c] !== undefined) c += 1;
+        const rs = th.rowSpan || 1;
+        const cs = th.colSpan || 1;
+        const label = th.textContent.trim();
+        for (let rr = r; rr < r + rs; rr += 1) {
+          grid[rr] = grid[rr] || [];
+          for (let cc = c; cc < c + cs; cc += 1) {
+            grid[rr][cc] = label;
+          }
+        }
+        c += cs;
+      });
+    });
+    return grid[rows.length - 1] || [];
+  };
+
   // Dim zero counts and highlight active absence figures for fast scanning.
   document.querySelectorAll('.workspace-table').forEach(tbl => {
-    const headers = [...tbl.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    const headers = tableColumnHeaders(tbl);
     const absentIdx = headers.lastIndexOf('Vắng');
     const reasonHeaders = new Set(['Công tác', 'Đi học', 'Phép', 'Ốm', 'Nghỉ chờ', 'Thai sản']);
     tbl.querySelectorAll('tbody tr:not(.total-row)').forEach(tr => {
@@ -268,7 +348,7 @@
     const pills = [...todayToolbar.querySelectorAll('[data-today-filter]')];
     const baseMeta = filterCount ? filterCount.textContent : '';
     const tbody = todayTable.querySelector('tbody');
-    const headers = [...todayTable.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    const headers = tableColumnHeaders(todayTable);
     const absentCol = headers.indexOf('Vắng');
     let activeMode = 'all';
 
@@ -343,9 +423,13 @@
   let reportDirty = false;
   const unitSelect = document.querySelector('.legacy-unit-picker select');
   if (unitSelect && unitSelect.form) {
+    let lastUnitValue = unitSelect.value;
     unitSelect.addEventListener('change', () => {
       if (!reportDirty || window.confirm('Chuyển sang đơn vị khác? Các thay đổi chưa lưu sẽ bị bỏ.')) {
+        lastUnitValue = unitSelect.value;
         unitSelect.form.submit();
+      } else {
+        unitSelect.value = lastUnitValue;
       }
     });
   }
@@ -498,8 +582,11 @@
       return element;
     };
 
+    let nextRowId = 0;
+
     const addRow = initial => {
       const index = rows.children.length + 1;
+      const rowId = ++nextRowId;
       const row = document.createElement('tr');
       const personCell = document.createElement('td');
       const reasonCell = document.createElement('td');
@@ -508,7 +595,7 @@
 
       const person = document.createElement('select');
       person.className = 'absentee-person';
-      person.id = `absentee-person-${index}`;
+      person.id = `absentee-person-${rowId}`;
       person.required = true;
       person.setAttribute('aria-label', `Họ tên cán bộ vắng thứ ${index}`);
       person.setAttribute('aria-describedby', 'absence-error');
@@ -517,7 +604,7 @@
 
       const reason = document.createElement('select');
       reason.className = 'absentee-reason';
-      reason.id = `absentee-reason-${index}`;
+      reason.id = `absentee-reason-${rowId}`;
       reason.required = true;
       reason.setAttribute('aria-label', `Lý do vắng của cán bộ thứ ${index}`);
       reason.setAttribute('aria-describedby', 'absence-error');
@@ -527,7 +614,7 @@
       const locationInput = document.createElement('input');
       locationInput.type = 'text';
       locationInput.className = 'absentee-location';
-      locationInput.id = `absentee-location-${index}`;
+      locationInput.id = `absentee-location-${rowId}`;
       locationInput.maxLength = 255;
       locationInput.placeholder = 'Nhập địa điểm (nếu có)';
       locationInput.setAttribute('aria-label', `Địa điểm của cán bộ thứ ${index}`);
@@ -538,7 +625,7 @@
       const fromInput = document.createElement('input');
       fromInput.type = 'date';
       fromInput.className = 'absentee-from';
-      fromInput.id = `absentee-from-${index}`;
+      fromInput.id = `absentee-from-${rowId}`;
       fromInput.setAttribute('aria-label', `Từ ngày của cán bộ thứ ${index}`);
       fromInput.setAttribute('aria-describedby', 'absence-error');
       const sep = document.createElement('span');
@@ -547,7 +634,7 @@
       const toInput = document.createElement('input');
       toInput.type = 'date';
       toInput.className = 'absentee-to';
-      toInput.id = `absentee-to-${index}`;
+      toInput.id = `absentee-to-${rowId}`;
       toInput.setAttribute('aria-label', `Đến ngày của cán bộ thứ ${index}`);
       toInput.setAttribute('aria-describedby', 'absence-error');
 
