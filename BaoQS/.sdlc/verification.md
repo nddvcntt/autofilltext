@@ -237,3 +237,16 @@ Deploy staging lên .224 — bằng chứng:
 - Kiểm tra trên dữ liệu thực tế `maillocal_db` trong `baoqs-shared` (`healthy`): vẫn giữ chính xác **`79` đầu mối báo cáo** và **`947` quân số** (`24/263/265` = `0`, `259/262` = `1`), `TestClient` `200 OK` cho `uid=230, 265, 955, 1005`.
 - Đối chiếu SHA-256 `staging/store.py` (`2810ee9552b61308d6c8830ca103b410443672536ff5bcd6530cd2a9a35e8c8d`) khớp 100%; HTTPS công khai `/healthz` và `/login` trả `200`.
 - Hạn chế: kiểm chứng trên `TestClient` và truy vấn chỉ đọc; chưa chụp lại trình duyệt trực tiếp sau bản vá 9.
+
+15/12/2026 (bản vá 10 — `/impeccable` cải thiện toàn diện UI-UX chế độ Operate) — Kiểm chứng trên commit `be51ac6953061d7cfa5543fbbb7ea5401cab0de0`, image `baoqs-web:be51ac69`:
+
+- Quét tĩnh `impeccable detect staging --json`: **`[]`** (exit code 0, không có cảnh báo).
+- Kiểm tra ảnh chụp trình duyệt Chrome headless trên dữ liệu xem trước ở cả `1440×960` (desktop) và `390×844` (mobile CDP `Emulation.setDeviceMetricsOverride`):
+  - Xác nhận thanh điều hướng mobile gọn 1 dòng cuộn ngang; `document.documentElement.scrollWidth == 390` trên `/today`, `/summary`, `/legacy/duty`; lưới 4 nút chuyển trang ở `/legacy/*` hiển thị 2×2 gọn gàng; thẻ KPI, bảng phân cấp (`.unit-row` tách khỏi `.branch-row`), thanh lọc nhanh trên `/today`, form `/report` (`+ Thêm cán bộ vắng`, nút `×` xoá dòng), và `/login` đều cân đối, không lồng thẻ card ở view đơn vị.
+  - Trên `/report` mobile `390×844`: khung sheet và thanh lưu vừa vặn 390px, bảng `#tblVang` cuộn ngang nội bộ trong `#divVangMat` (`table-scroll`), `scrollWidth` tài liệu còn `686` do chiều rộng nội tại của bảng cuộn ngang bên trong form nhưng giao diện hiển thị vừa khít khung 390px.
+- Pytest cục bộ (`python -m pytest -q staging`): **98 passed, 13 skipped**.
+- Backtest PostgreSQL 16 trên server test (`staging/server_test.py` trong `baoqs-web:be51ac69`): **41/41 PASS**.
+- Đối chiếu SHA-256 10/10 tệp thay đổi (`static/{app,portal,workspace,summary,forms}.css`, `static/app.js`, `templates/{today,summary,report,login}.html`) trong container `baoqs-shared` (`healthy`) khớp 100%.
+- `TestClient` trong `baoqs-shared` cho 4 vai trò (`uid=230, 265, 955, 1005`): `/today`, `/summary`, `/legacy/duty`, `/legacy/holiday`, `/report` (các tài khoản có quyền) đều `200 OK`; xác nhận `metric-bar`, `today-toolbar`, `unit-row`, `add-absence-btn` xuất hiện đúng.
+- HTTPS công khai: `/healthz`, `/login` và 6 tài nguyên tĩnh (`/static/{app,portal,workspace,summary,forms}.css`, `/static/app.js`) đều trả `200`.
+- Hạn chế: ảnh chụp trình duyệt chạy trên mock preview store cục bộ trước khi đóng gói image; kiểm chứng trên server test sau deploy dùng `TestClient` trong container và HTTPS công khai.

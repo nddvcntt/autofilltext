@@ -123,3 +123,13 @@ Rollback: đặt lại `BAOQS_IMAGE=baoqs-web:ui-20261211-1054` trong `~/baoqs/d
 - Commit: `9ef1adf905ada0f9007af1db1b5cd65ad06f14ce` trên nhánh `codex/baoqs-test-20261214`.
 - Docker image: `baoqs-web:9ef1adf9` (`sha256:2f097a56a70f5c7428e9506121799ebdc81b05b45fd6245a0233eccecd920eba`), container `baoqs-shared` đang `healthy` (`79` đầu mối báo cáo, `947` quân số; không đổi schema DB).
 - Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-9ef1adf9 baoqs-shared && docker start baoqs-shared`.
+
+15/12/2026 (bản vá 10 — `/impeccable` UI-UX) — Nâng cấp toàn diện UI-UX chế độ Operate cho desktop & mobile trên 10 tệp (`static/{app,portal,workspace,summary,forms}.css`, `static/app.js`, `templates/{today,summary,report,login}.html`):
+
+- **Mobile 390px**: thu gọn điều hướng từ khối bọc nhiều dòng (~390px) xuống 1 thanh cuộn ngang (~50px); đặt `grid-template-columns: minmax(0, 1fr)` cho `.workspace` và `min-width: 0` cho bộ lọc để không còn tràn ngang trên `/today` & `/summary`; sửa lưới nút điều hướng `/legacy/*` thành 2×2 gọn (`min-height: 38px`) thay vì các nút cao 150px.
+- **Đọc nhanh số liệu (`/today` & `/summary`)**: xếp dọc nhãn-số cho 4 thẻ KPI kèm màu trạng thái và `<progress class="metric-bar">` thuần CSS; làm mờ số `0`/`—` và nhấn màu số `Vắng > 0` để nổi bật điểm bất thường; tách kiểu `.unit-row` (cơ quan đơn lẻ) khỏi `.branch-row` (tiêu đề viện nhiều phòng); bổ sung thanh tìm kiếm & lọc nhanh (`Tất cả | Chưa báo | Có vắng`) trên `/today`; bỏ lồng thẻ card ở view cấp đơn vị, đồng bộ tổng quân số biên chế ở hàng tổng cuối bảng và chuẩn hoá ngày `dd/mm/yyyy`.
+- **Thao tác báo quân số (`/report` & `/login`)**: thêm nút `+ Thêm cán bộ vắng`, nút xoá từng dòng `×`, tự động chuyển đơn vị khi chưa sửa dở ở `.legacy-unit-picker`, và bổ sung mô tả cân đối màn hình `/login` khi chỉ bật SSO.
+
+- Commit: `be51ac6953061d7cfa5543fbbb7ea5401cab0de0` trên nhánh `codex/baoqs-test-20261214`.
+- Docker image: `baoqs-web:be51ac69` (`sha256:dbb6a6138f90cc709f01aa70a796109a1566807af4baca74ca6016864516ebe3`), container `baoqs-shared` đang `healthy` (không đổi schema DB).
+- Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-be51ac69 baoqs-shared && docker start baoqs-shared`.
