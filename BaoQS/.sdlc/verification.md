@@ -250,3 +250,17 @@ Deploy staging lên .224 — bằng chứng:
 - `TestClient` trong `baoqs-shared` cho 4 vai trò (`uid=230, 265, 955, 1005`): `/today`, `/summary`, `/legacy/duty`, `/legacy/holiday`, `/report` (các tài khoản có quyền) đều `200 OK`; xác nhận `metric-bar`, `today-toolbar`, `unit-row`, `add-absence-btn` xuất hiện đúng.
 - HTTPS công khai: `/healthz`, `/login` và 6 tài nguyên tĩnh (`/static/{app,portal,workspace,summary,forms}.css`, `/static/app.js`) đều trả `200`.
 - Hạn chế: ảnh chụp trình duyệt chạy trên mock preview store cục bộ trước khi đóng gói image; kiểm chứng trên server test sau deploy dùng `TestClient` trong container và HTTPS công khai.
+
+15/12/2026 (bản vá 11 — chuẩn hoá hiển thị và nhập ngày `dd/mm/yyyy` trên mọi trình duyệt) — Kiểm chứng trên commit `ee31b331d8ad4117ecb9e58e727a830a0ad84a64`, image `baoqs-web:ee31b331`:
+
+- Kiểm tra logic nối tiếp nhiều ngày trong `staging/store.py` (`get_report`, `_carried_for_page`, `_normalize_absence_entry`): xác nhận báo cáo vắng nhiều ngày (`absent_from <= day <= absent_to`) đã tự động hiển thị trên `/today`, `/summary` (`Mặc định theo kỳ nghỉ`) và tự điền sẵn trên `/report` cho ngày hôm sau khi đơn vị chưa nộp báo cáo mới.
+- Quét tĩnh `impeccable detect staging --json`: **`[]`** (exit code 0, không có cảnh báo).
+- Kiểm tra trình duyệt Chrome headless (`--lang=en-US`) + CDP ở `1440×960` và `390×844` trên mock fixture store cục bộ:
+  - `/report`: các ô ngày hiển thị đúng `15/12/2026` – `18/12/2026` (`dd/mm/yyyy`) kèm biểu tượng lịch SVG nội bộ, `.vi-date-display` không mang thuộc tính `name`, nhập `20/12/2026` đồng bộ sang input gốc `2026-12-20`, nút `+ Thêm cán bộ vắng` tự gắn bộ hiển thị `dd/mm/yyyy` cho dòng mới, nhập ngày sai `32/13/2026` đặt `aria-invalid="true"` và hiển thị thông báo lỗi tại `#absence-error`, không tràn ngang desktop (`overflow=false`).
+  - `/summary`: chuyển đổi `#summary-period` từ `day` sang `range` đồng bộ đúng giá trị `15/12/2026`, thuộc tính `disabled` và `required` sang các ô `.vi-date-display`.
+- Pytest cục bộ (`python -m pytest -q staging`): **98 passed, 13 skipped** (cả workspace chính lẫn worktree trước khi commit `ee31b331`).
+- Backtest PostgreSQL 16 trên server test (`staging/server_test.py` trong `baoqs-web:ee31b331`): **41/41 PASS** (`RESULT: PASS — mọi ca kiểm tra đạt`).
+- Đối chiếu SHA-256 của 3 tệp thay đổi (`static/media/calendar.svg` `6cb93c70...`, `static/app.js` `25bbb1c1...`, `static/workspace.css` `8d32640e...`) trong container `baoqs-shared` đang chạy (`healthy`) và qua HTTPS công khai (`https://qs.vcntt.tech/static/...`) đều khớp 100%.
+- `TestClient` trong `baoqs-shared` cho 4 vai trò (`uid=230, 265, 955, 1005`): `/today`, `/summary`, `/legacy/leave` đều trả `200 OK`; `/report` trả `200 OK` cho `uid=230, 265, 1005`.
+- HTTPS công khai: `GET https://qs.vcntt.tech/healthz` trả `200` (`{"status":"ok","sso_ready":true}`).
+- Hạn chế: ảnh chụp trình duyệt xác thực `dd/mm/yyyy` chạy trên `FixtureStore` cục bộ giả lập ngôn ngữ trình duyệt `en-US`; `/legacy/leave` đã xác minh `200 OK` qua `TestClient` nhưng chưa chụp ảnh trình duyệt riêng cho bản vá 11.

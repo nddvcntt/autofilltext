@@ -133,3 +133,9 @@ Rollback: đặt lại `BAOQS_IMAGE=baoqs-web:ui-20261211-1054` trong `~/baoqs/d
 - Commit: `be51ac6953061d7cfa5543fbbb7ea5401cab0de0` trên nhánh `codex/baoqs-test-20261214`.
 - Docker image: `baoqs-web:be51ac69` (`sha256:dbb6a6138f90cc709f01aa70a796109a1566807af4baca74ca6016864516ebe3`), container `baoqs-shared` đang `healthy` (không đổi schema DB).
 - Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-be51ac69 baoqs-shared && docker start baoqs-shared`.
+
+15/12/2026 (bản vá 11 — chuẩn hoá định dạng ngày `dd/mm/yyyy`) — Chuẩn hoá hiển thị và nhập liệu theo định dạng `dd/mm/yyyy` cho toàn bộ trường chọn ngày trên `/report`, `/summary` và `/legacy/{duty,leave,outing,holiday}` (`staging/static/media/calendar.svg`, `staging/static/app.js`, `staging/static/workspace.css`), không phụ thuộc ngôn ngữ trình duyệt/OS, vẫn giữ nút lịch chọn ngày (`showPicker()`), gửi giá trị ISO `YYYY-MM-DD` về backend và tuân thủ nghiêm ngặt CSP (`style-src 'self'; script-src 'self'; img-src 'self'`).
+
+- Commit: `ee31b331d8ad4117ecb9e58e727a830a0ad84a64` trên nhánh `codex/baoqs-test-20261214`.
+- Docker image: `baoqs-web:ee31b331` (`sha256:470f1e5e2aa06b368482d055844b9ab57d15d708d22d32d64d1e1178b2a9fd61`), container `baoqs-shared` đang `healthy` (không đổi schema DB).
+- Rollback: `docker stop baoqs-shared && docker rm baoqs-shared && docker rename baoqs-before-ee31b331 baoqs-shared && docker start baoqs-shared`.
